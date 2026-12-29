@@ -1,6 +1,10 @@
+use std::time::Duration;
+
+use crate::components::select::{dismiss_select, has_mounted_select};
 use crate::components::{Button, Select, SelectMenu};
 use crate::gpui::assets::IconName;
 use crate::gpui::base::test_support::snapshots;
+use crate::gpui::test::TestWindowExt as _;
 use crate::gpui::{
     self,
     Context,
@@ -147,12 +151,23 @@ fn same_ids_have_independent_popovers_in_two_windows(cx: &mut TestAppContext) {
     let (right, b) = second.add_window_view(Choices::new);
     click(a, "one");
     click(b, "one");
+    let left_id = a.update(|window, _| window.window_handle().window_id());
+    let right_id = b.update(|window, _| window.window_handle().window_id());
+    a.update(|_, cx| {
+        assert!(has_mounted_select(left_id, cx));
+        assert!(has_mounted_select(right_id, cx));
+    });
     assert!(a.debug_bounds("single-options").is_some());
     assert!(b.debug_bounds("single-options").is_some());
     a.simulate_click(gpui::point(px(560.), px(300.)), Default::default());
     a.run_until_parked();
     assert!(a.debug_bounds("single-options").is_none());
     assert!(b.debug_bounds("single-options").is_some());
+    a.update(|window, cx| {
+        assert!(!has_mounted_select(left_id, cx));
+        assert!(has_mounted_select(right_id, cx));
+        assert!(!dismiss_select(window, cx));
+    });
     click(a, "one");
     click(a, "green");
     assert!(a.debug_bounds("single-options").is_none());
@@ -203,4 +218,92 @@ fn clicking_the_trigger_again_dismisses_its_menu(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("single-options").is_some());
     click(cx, "one");
     assert!(cx.debug_bounds("single-options").is_none());
+}
+
+#[gpui::test]
+fn home_and_end_move_the_active_option_before_confirmation(cx: &mut TestAppContext) {
+    fixture::init(cx);
+    let (view, cx) = cx.add_window_view(Choices::new);
+    click(cx, "one");
+    cx.simulate_keystrokes("end enter");
+    cx.update(|_, cx| assert_eq!(view.read(cx).single, 1));
+    click(cx, "one");
+    cx.simulate_keystrokes("home enter");
+    cx.update(|_, cx| assert_eq!(view.read(cx).single, 0));
+}
+
+#[gpui::test]
+fn exiting_select_blocks_input_until_focus_is_restored(cx: &mut TestAppContext) {
+    fixture::init(cx);
+    let (view, cx) = cx.add_window_view(Choices::new);
+    let (id, clock) = cx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        (window.window_handle().window_id(), cx.background_executor().clone())
+    });
+    click(cx, "one");
+    clock.advance_clock(Duration::from_millis(240));
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        assert!(dismiss_select(window, cx));
+        window.render_frame(cx);
+        assert!(has_mounted_select(id, cx));
+        assert!(!dismiss_select(window, cx));
+    });
+    click(cx, "green");
+    click(cx, "many");
+    cx.simulate_keystrokes("down enter");
+    assert!(cx.debug_bounds("multi-options").is_none());
+    clock.advance_clock(Duration::from_millis(160));
+    cx.update(|window, cx| window.render_frame(cx));
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        assert_eq!(view.read(cx).single, 0);
+        assert!(view.read(cx).focus.is_focused(window));
+        assert!(!has_mounted_select(id, cx));
+    });
+}
+
+#[gpui::test]
+fn open_menu_tracks_layout_but_exit_keeps_its_last_location(cx: &mut TestAppContext) {
+    struct MovingSelect(f32);
+    impl Render for MovingSelect {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().flex().pl(px(self.0)).items_start().child(
+                Select::new(Button::new("choose").label("选择"), "选择").menu(
+                    SelectMenu::single("moving", 1, |_, _, _| {})
+                        .radio()
+                        .option("first", "第一项", 1),
+                ),
+            )
+        }
+    }
+    fixture::init(cx);
+    let (view, cx) = cx.add_window_view(|_, _| MovingSelect(100.));
+    let clock = cx.update(|_, cx| {
+        cx.set_reduce_motion(false);
+        cx.background_executor().clone()
+    });
+    click(cx, "choose");
+    let start = cx.debug_bounds("moving-options").unwrap().left();
+    clock.advance_clock(Duration::from_millis(250));
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.0 = 200.;
+            cx.notify();
+        });
+        window.render_frame(cx);
+    });
+    cx.run_until_parked();
+    let settled = cx.debug_bounds("moving-options").unwrap().left();
+    assert_eq!(settled - start, px(100.));
+    assert!(cx.debug_bounds("first-dot").is_some());
+    cx.update(|window, cx| {
+        assert!(dismiss_select(window, cx));
+        view.update(cx, |this, cx| {
+            this.0 = 20.;
+            cx.notify();
+        });
+        window.render_frame(cx);
+    });
+    assert_eq!(cx.debug_bounds("moving-options").unwrap().left(), settled);
 }
