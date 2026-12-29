@@ -19,11 +19,17 @@ use gpui_kit::{
 use crate::tokens::Colors;
 
 pub mod button;
+pub mod dialog;
 pub mod inline_notice;
+pub mod menu;
+pub mod select;
 pub mod toast;
 
 pub use button::{Button, ButtonOverride, ButtonSize, ButtonVariant};
+pub use dialog::Dialog;
 pub use inline_notice::InlineNotice;
+pub use menu::{ContextMenu, popup_menu_separator, popup_menu_surface};
+pub use select::{Select, SelectMenu, SelectOption};
 pub use toast::{Toast, ToastKind};
 
 #[non_exhaustive]
