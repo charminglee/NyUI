@@ -1,12 +1,17 @@
 mod button;
+mod color_picker;
 mod dialog;
 mod inline_notice;
+mod key_recorder;
 mod layout;
 mod menu;
 mod progress;
 mod scroll_area;
 mod segmented;
 mod select;
+mod sheet;
 mod split;
+mod status;
+mod tabs;
 mod toast;
 mod toggle;

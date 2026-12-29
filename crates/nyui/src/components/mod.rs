@@ -19,11 +19,13 @@ use gpui_kit::{
 use crate::tokens::Colors;
 
 pub mod button;
+pub mod color_picker;
 pub mod dialog;
 pub mod editor;
 pub mod effect;
 pub mod inline_notice;
 pub mod input;
+pub mod key_recorder;
 pub mod layout;
 pub mod menu;
 pub mod navigation;
@@ -31,17 +33,22 @@ pub mod progress;
 pub mod scroll_area;
 pub mod segmented;
 pub mod select;
+pub mod sheet;
 pub mod slider;
 pub mod split;
+pub mod status;
+pub mod tabs;
 pub mod toast;
 pub mod toggle;
 
 pub use button::{Button, ButtonOverride, ButtonSize, ButtonVariant};
+pub use color_picker::ColorPicker;
 pub use dialog::Dialog;
 pub use editor::{CodeDocument, CodeEditor, SyntaxKind};
 pub use effect::{HighlightEffect, HighlightPaint, Ripple};
 pub use inline_notice::InlineNotice;
 pub use input::{FormField, InputEvent, InputState, TextArea, TextInput, TextareaState};
+pub use key_recorder::{KeyRecorder, RecorderEvent};
 pub use layout::{Card, Divider, EmptyState, Section, SettingRow};
 pub use menu::{ContextMenu, popup_menu_separator, popup_menu_surface};
 pub use navigation::{NavList, NavigationItem};
@@ -49,6 +56,7 @@ pub use progress::{ProgressBar, ProgressTone};
 pub use scroll_area::ScrollArea;
 pub use segmented::Segmented;
 pub use select::{Select, SelectMenu, SelectOption};
+pub use sheet::Sheet;
 pub use slider::{
     NumberSlider,
     NumberSliderEvent,
@@ -60,6 +68,8 @@ pub use slider::{
     ValueMapping,
 };
 pub use split::SplitPane;
+pub use status::{Badge, StatusDot};
+pub use tabs::Tabs;
 pub use toast::{Toast, ToastKind};
 pub use toggle::{CheckboxState, Toggle, ToggleKind};
 
