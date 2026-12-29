@@ -1,0 +1,6 @@
+[workspace]
+resolver = "3"
+members = ["crates/nyui", "crates/nyui-gallery"]
+
+[profile.dev]
+debug = 0
