@@ -110,6 +110,43 @@ fn panel_highlight_moves_and_inverse_activation_starts_a_ripple(cx: &mut TestApp
 }
 
 #[gpui::test]
+fn cycle_requests_frames_only_while_visible_and_active(cx: &mut TestAppContext) {
+    struct Cycle;
+
+    impl Render for Cycle {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let c = ThemeManager::current(cx).colors;
+            div().size_full().child(HighlightEffect::new(HighlightPaint::Cycle([
+                c.accent, c.warning, c.success, c.danger,
+            ])))
+        }
+    }
+
+    fixture::init(cx);
+    cx.update(|cx| cx.set_reduce_motion(false));
+    let (_, cx) = cx.add_window_view(|_, _| Cycle);
+    let frames = |window: &mut Window, cx: &mut gpui::App| {
+        window.simulate_next_frame(cx);
+        window.render_frame(cx);
+        window.simulate_next_frame(cx)
+    };
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    assert!(cx.update(frames) > 0);
+    cx.deactivate_window();
+    assert_eq!(cx.update(frames), 0);
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    assert!(cx.update(frames) > 0);
+    cx.simulate_visibility_change(gpui::WindowVisibility::Hidden);
+    assert_eq!(cx.update(frames), 0);
+    cx.simulate_visibility_change(gpui::WindowVisibility::Visible);
+    assert!(cx.update(frames) > 0);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    assert_eq!(cx.update(frames), 0);
+}
+
+#[gpui::test]
 fn ripple_clips_to_rounded_corners_and_omits_fully_hidden_wavefronts() {
     let bounds = Bounds::new(point(px(0.0), px(0.0)), size(px(180.0), px(44.0)));
     let paths = |x, y, r| ripple_paths(bounds, px(8.0), point(px(x), px(y)), px(r));

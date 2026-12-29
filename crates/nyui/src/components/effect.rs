@@ -178,7 +178,7 @@ impl RenderOnce for HighlightEffect {
                         }
                     }
                 }
-                if animate && window.is_visible() {
+                if animate && window.is_visible() && window.is_window_active() {
                     window.request_animation_frame();
                 }
             },
