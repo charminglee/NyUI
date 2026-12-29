@@ -25,6 +25,7 @@ use crate::gpui::{
     div,
     px,
 };
+use crate::i18n::strings;
 use crate::motion::presence_pair;
 use crate::overlay::guard_layers;
 use crate::theme::ThemeManager;
@@ -142,7 +143,7 @@ impl RenderOnce for Sheet {
             .when_some(self.on_close.clone(), |el, close| {
                 el.child(
                     Button::new((self.id.clone(), "close"))
-                        .icon_only(IconName::X, "关闭")
+                        .icon_only(IconName::X, strings(cx).close.clone())
                         .variant(ButtonVariant::Ghost)
                         .size(ButtonSize::Small)
                         .disabled(!self.open)

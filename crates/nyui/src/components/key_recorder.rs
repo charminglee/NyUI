@@ -18,10 +18,12 @@ use crate::gpui::{
     StatefulInteractiveElement as _,
     StyleRefinement,
     Styled,
+    TestSupportExt as _,
     Window,
     div,
     px,
 };
+use crate::i18n::strings;
 use crate::theme::ThemeManager;
 
 /// 只报告获得焦点的录制区内的输入。按键映射、时间间隔和录制上限由宿主决定。
@@ -42,7 +44,7 @@ type OnInput = Rc<dyn Fn(&RecorderEvent, &mut Window, &mut App)>;
 pub struct KeyRecorder {
     id:       ElementId,
     focus:    FocusHandle,
-    label:    SharedString,
+    label:    Option<SharedString>,
     input:    OnInput,
     style:    StyleRefinement,
     children: Vec<AnyElement>,
@@ -57,7 +59,7 @@ impl KeyRecorder {
         Self {
             id:       id.into(),
             focus:    focus.clone(),
-            label:    "录制输入".into(),
+            label:    None,
             input:    Rc::new(input),
             style:    StyleRefinement::default(),
             children: Vec::new(),
@@ -65,7 +67,7 @@ impl KeyRecorder {
     }
 
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
-        self.label = label.into();
+        self.label = Some(label.into());
         self
     }
 }
@@ -95,9 +97,10 @@ impl RenderOnce for KeyRecorder {
         div()
             .debug_selector(|| self.id.to_string())
             .id(self.id)
+            .test_support()
             .track_focus(&self.focus)
             .role(crate::gpui::Role::Group)
-            .aria_label(self.label)
+            .aria_label(self.label.unwrap_or_else(|| strings(cx).record_input.clone()))
             .w_full()
             .bg(theme.colors.surface_muted)
             .rounded(theme.metrics.radius.md)

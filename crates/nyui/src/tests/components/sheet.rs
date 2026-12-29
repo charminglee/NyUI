@@ -82,6 +82,18 @@ fn sheet_handles_escape_overlay_and_close_button_and_restores_focus(cx: &mut Tes
             },
             "overlay" => w.simulate_click(launch, Default::default()),
             _ => {
+                w.update(|window, cx| {
+                    crate::set_strings(
+                        crate::UiStrings {
+                            close: "收起".into(),
+                            ..Default::default()
+                        },
+                        cx,
+                    );
+                    window.render_frame(cx);
+                    let button = window.find((gpui::ElementId::from(("sheet", 0usize)), "close"));
+                    assert_eq!(button.label(), Some("收起"));
+                });
                 let close = w.debug_bounds("sheet-0-close").unwrap().center();
                 w.simulate_click(close, Default::default());
             },

@@ -51,12 +51,26 @@ fn caption_slots_and_controls_keep_separate_hit_areas(cx: &mut TestAppContext) {
             (ElementId::from("pin"), "置顶"),
             ((bar.clone(), "min").into(), "最小化"),
             ((bar.clone(), "max").into(), "最大化"),
-            ((bar, "close").into(), "关闭"),
+            ((bar.clone(), "close").into(), "关闭"),
         ] {
             let control = window.find(id);
             assert_eq!(control.role(), Some(Role::Button));
             assert_eq!(control.label(), Some(label));
         }
+        crate::set_strings(
+            crate::UiStrings {
+                minimize: "缩至任务栏".into(),
+                maximize: "放大窗口".into(),
+                close: "关闭窗口".into(),
+                ..Default::default()
+            },
+            cx,
+        );
+        window.render_frame(cx);
+        for (id, label) in [("min", "缩至任务栏"), ("max", "放大窗口"), ("close", "关闭窗口")] {
+            assert_eq!(window.find((bar.clone(), id)).label(), Some(label));
+        }
+        assert_eq!(window.find("pin").label(), Some("置顶"));
         window.click("pin", cx);
         window.press("enter", cx);
         assert_eq!(view.read(cx).0, 2);

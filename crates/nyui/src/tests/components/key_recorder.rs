@@ -1,4 +1,5 @@
 use crate::components::{KeyRecorder, RecorderEvent};
+use crate::gpui::test::TestWindowExt as _;
 use crate::gpui::{
     self,
     Context,
@@ -49,6 +50,17 @@ fn recorder_only_forwards_focused_edges_and_esc_stops(cx: &mut TestAppContext) {
     w.simulate_keystrokes("a");
     w.update(|window, cx| {
         assert!(demo.read(cx).inputs.is_empty());
+        window.render_frame(cx);
+        assert_eq!(window.find(("rec", 1usize)).label(), Some("录制输入"));
+        crate::set_strings(
+            crate::UiStrings {
+                record_input: "捕获按键".into(),
+                ..Default::default()
+            },
+            cx,
+        );
+        window.render_frame(cx);
+        assert_eq!(window.find(("rec", 1usize)).label(), Some("捕获按键"));
         window.focus(&demo.read(cx).focus.clone(), cx);
     });
     for is_held in [false, true] {

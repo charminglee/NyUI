@@ -22,6 +22,7 @@ use crate::gpui::{
     div,
     px,
 };
+use crate::i18n::strings;
 use crate::theme::ThemeManager;
 
 type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -176,22 +177,23 @@ impl RenderOnce for TitleBar {
             bar = bar.child(extras);
         }
         if let Some(close) = self.on_close {
-            let system = |id: &'static str, label: &'static str, glyph: &'static str| {
-                button((self.id.clone(), id).into(), label.into(), id == "close")
+            let labels = strings(cx);
+            let system = |id: &'static str, label: &SharedString, glyph: &'static str| {
+                button((self.id.clone(), id).into(), label.clone(), id == "close")
                     .debug_selector(|| format!("{}-{id}", self.id))
                     .font_family("Segoe MDL2 Assets")
                     .text_size(px(10.))
                     .child(glyph)
             };
             let (zoom, glyph) = if window.is_maximized() {
-                ("还原", "\u{E923}")
+                (&labels.restore, "\u{E923}")
             } else {
-                ("最大化", "\u{E922}")
+                (&labels.maximize, "\u{E922}")
             };
             // 非客户区鼠标交互交给系统，保留贴靠布局，也避免一次点击触发两次缩放。
             bar = bar
                 .child(
-                    system("min", "最小化", "\u{E921}")
+                    system("min", &labels.minimize, "\u{E921}")
                         .window_control_area(WindowControlArea::Min)
                         .on_click(|event, window, _| {
                             if matches!(event, ClickEvent::Keyboard(_)) {
@@ -208,11 +210,13 @@ impl RenderOnce for TitleBar {
                             }
                         }),
                 )
-                .child(system("close", "关闭", "\u{E8BB}").on_click(move |_, window, cx| {
-                    if close(window, cx) {
-                        window.remove_window();
-                    }
-                }));
+                .child(
+                    system("close", &labels.close, "\u{E8BB}").on_click(move |_, window, cx| {
+                        if close(window, cx) {
+                            window.remove_window();
+                        }
+                    }),
+                );
         }
         bar
     }

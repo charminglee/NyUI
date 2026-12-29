@@ -6,6 +6,11 @@ pub struct UiStrings {
     pub clear:         SharedString,
     pub confirm:       SharedString,
     pub cancel:        SharedString,
+    pub minimize:      SharedString,
+    pub maximize:      SharedString,
+    pub restore:       SharedString,
+    pub close:         SharedString,
+    pub record_input:  SharedString,
     pub progress_aria: fn(&str, Option<f32>) -> SharedString,
 }
 
@@ -16,6 +21,11 @@ impl Default for UiStrings {
             clear:         "清除".into(),
             confirm:       "确定".into(),
             cancel:        "取消".into(),
+            minimize:      "最小化".into(),
+            maximize:      "最大化".into(),
+            restore:       "还原".into(),
+            close:         "关闭".into(),
+            record_input:  "录制输入".into(),
             progress_aria: |label, value| match value {
                 Some(value) => format!("{label}，{:.0}%", value * 100.).into(),
                 None => format!("{label}，进行中").into(),
