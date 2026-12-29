@@ -1,8 +1,7 @@
 use nyui::prelude::*;
 
 struct Demo {
-    name:    Entity<InputState>,
-    preview: bool,
+    name: Entity<InputState>,
 }
 
 impl Render for Demo {
@@ -13,22 +12,18 @@ impl Render for Demo {
         let menu = SelectMenu::single("themes", target, |id, _, cx| ThemeManager::switch_to(id, cx).unwrap())
             .option("day", "亮色", "light".into())
             .option("night", "深色", "dark".into());
-        let preview = |value| {
-            cx.listener(move |this, _, _, cx| {
-                this.preview = value;
-                cx.notify();
-            })
-        };
-        let open = Button::new("open").label("预览").on_click(preview(true));
-        let ok = Button::new("ok").label("确定").on_click(preview(false));
-        let close = cx.listener(|this, _: &(), _, cx| {
-            this.preview = false;
-            cx.notify();
-        });
-        let dialog = Dialog::new("preview", "工作区名称")
-            .body(self.name.read(cx).value())
-            .action(ok)
-            .on_dismiss(move |w, cx| close(&(), w, cx));
+        let open = Button::new("open")
+            .label("预览")
+            .on_click(cx.listener(|this, _, window, cx| {
+                let name = this.name.clone();
+                open_dialog(window, cx, move |_, cx| {
+                    Dialog::new("preview", "工作区名称").body(name.read(cx).value()).action(
+                        Button::new("ok")
+                            .label("确定")
+                            .on_click(|_, window, cx| close_dialog(window, cx)),
+                    )
+                });
+            }));
         div()
             .size_full()
             .flex()
@@ -42,7 +37,6 @@ impl Render for Demo {
             .child(Select::new(Button::new("theme").label(label), "主题").menu(menu))
             .child(FormField::new("名称", TextInput::new(&self.name)))
             .child(open)
-            .when(self.preview, |el| el.child(dialog))
     }
 }
 
@@ -51,8 +45,7 @@ fn main() {
         init(UiConfig::default(), cx).unwrap();
         open_window(WindowOptions::default(), cx, |window, cx| {
             cx.new(|cx| Demo {
-                name:    cx.new(|cx| InputState::new(window, cx).placeholder("工作区名称")),
-                preview: false,
+                name: cx.new(|cx| InputState::new(window, cx).placeholder("工作区名称")),
             })
         })
         .detach_and_log_err(cx);
