@@ -80,7 +80,6 @@ pub(crate) struct Gallery {
     pub(crate) volume:        Entity<SliderState>,
     pub(crate) scale:         Entity<NumberSliderState>,
     pub(crate) mode:          usize,
-    pub(crate) toast:         Option<(usize, StatusTone)>,
     pub(crate) progress:      usize,
 }
 
@@ -140,7 +139,6 @@ impl Gallery {
                 )
             }),
             mode: 0,
-            toast: None,
             progress: 3,
         }
     }
@@ -159,7 +157,6 @@ impl Gallery {
                 .on_select(cx.listener(move |this, _, _, cx| {
                     this.story = index;
                     this.menu = None;
-                    this.toast = None;
                     cx.notify();
                 }))
         });
@@ -371,6 +368,5 @@ impl Render for Gallery {
                     .child(self.toolbar(&theme, cx))
                     .child(body),
             )
-            .children(self.overlays(cx))
     }
 }

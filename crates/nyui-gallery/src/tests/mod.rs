@@ -55,6 +55,15 @@ fn gallery_switches_stories_and_updates_global_controls(cx: &mut TestAppContext)
     window.update(|w, cx| assert!(has_dialog(w, cx)));
     click("close-preview", window);
     window.update(|w, cx| assert!(!has_dialog(w, cx)));
+    click("成功", window);
+    click("警告", window);
+    assert!(window.debug_bounds("preview-toast-成功").is_some());
+    click("details-警告", window);
+    window.update(|w, cx| assert!(has_dialog(w, cx)));
+    assert!(window.debug_bounds("preview-toast-警告").is_none());
+    click("close-preview", window);
+    click("preview-toast-成功", window);
+    assert!(window.debug_bounds("preview-toast-成功").is_none());
     click("青绿", window);
     click("night", window);
     click("density", window);

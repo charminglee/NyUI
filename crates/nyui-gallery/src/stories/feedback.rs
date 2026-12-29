@@ -1,4 +1,4 @@
-use nyui::gpui::{AnyElement, Div};
+use nyui::gpui::Div;
 use nyui::prelude::*;
 
 use super::{column, row, section};
@@ -36,14 +36,18 @@ impl Gallery {
                 .label(label)
                 .on_click(move |_, window, cx| preview(surface, window, cx))
         });
-        let notifications = MESSAGES.into_iter().map(|(tone, label, _)| {
-            Button::new(label)
-                .label(label)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let serial = this.toast.map_or(0, |(n, _)| n + 1);
-                    this.toast = Some((serial, tone));
-                    cx.notify();
-                }))
+        let notifications = MESSAGES.into_iter().map(|(tone, label, message)| {
+            Button::new(label).label(label).on_click(move |_, window, cx| {
+                show_toast(window, cx, move || {
+                    Toast::new((gpui::ElementId::from("preview-toast"), label), tone, message).action(
+                        Button::new((gpui::ElementId::from("details"), label))
+                            .label("详情")
+                            .variant(ButtonVariant::Ghost)
+                            .size(ButtonSize::Small),
+                        |_, window, cx| preview(Surface::Panel, window, cx),
+                    )
+                });
+            })
         });
         let notices = MESSAGES.into_iter().map(|(tone, label, message)| {
             InlineNotice::new((gpui::ElementId::from("inline"), label), message)
@@ -89,40 +93,5 @@ impl Gallery {
                     .child("等待响应")
                     .child(ProgressBar::new("pending", "等待响应")),
             )
-    }
-
-    pub(crate) fn overlays(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let (serial, tone) = self.toast?;
-        let message = MESSAGES.iter().find(|(t, _, _)| *t == tone)?.2;
-        let view = cx.weak_entity();
-        Some(
-            div()
-                .absolute()
-                .bottom(px(24.))
-                .right(px(24.))
-                .child(
-                    Toast::new(("preview-toast", serial), tone, message)
-                        .action(
-                            Button::new("details")
-                                .label("详情")
-                                .variant(ButtonVariant::Ghost)
-                                .size(ButtonSize::Small),
-                            cx.listener(|this, _, window, cx| {
-                                this.toast = None;
-                                preview(Surface::Panel, window, cx);
-                                cx.notify();
-                            }),
-                        )
-                        .on_dismiss(move |_, cx| {
-                            let _ = view.update(cx, |this, cx| {
-                                if this.toast == Some((serial, tone)) {
-                                    this.toast = None;
-                                    cx.notify();
-                                }
-                            });
-                        }),
-                )
-                .into_any_element(),
-        )
     }
 }
