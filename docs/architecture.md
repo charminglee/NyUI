@@ -8,7 +8,22 @@ NyUI 面向 Windows 10 和 11。库通过 `nyui::gpui` 统一导出 GPUI，默�
 
 在创建第一个窗口前调用 `nyui::init(config, cx)`。它初始化 GPUI、应用减少动画偏好、安装主题与文案，然后注册窗口插件。重复调用会保留现有设置。启动后用 `set_strings` 替换文案，用 `ThemeManager::switch_to` 切换主题。
 
-通过 `open_window` 打开的窗口由 GPUI Base 的 `Root` 包装。每个窗口持有独立的 `NyOverlayPlugin` 和 `ToastManager`。用 `open_dialog(window, cx, build)` 打开自定义弹窗，用 `confirm(id, title, message, window, cx, on_confirm)` 确认操作。同一窗口只保留一个模态弹窗，替换或取消不会触发原确认回调。关闭时焦点返回之前的控件。数据版本变更时可用 `close_dialog(window, cx)` 作废旧确认。通知仍由视图挂载。
+通过 `open_window` 打开的窗口由 GPUI Base 的 `Root` 包装。每个窗口都有独立的 `NyOverlayPlugin`，关闭窗口后，插件持有的弹窗、通知与计时任务随窗口一起释放。
+
+## 弹窗与通知
+
+- 用 `open_dialog(window, cx, build)` 打开或替换顶层弹窗，用 `push_dialog(window, cx, build)` 保留下层并叠加新弹窗。`close_dialog(window, cx)` 只关闭顶层，退场结束后焦点返回上一层。用 `confirm(id, title, message, window, cx, on_confirm)` 请求确认，取消、替换和程序主动关闭均不会执行确认回调。
+- 已有业务浮层管理的宿主可以用 `Dialog::into_panel()` 只构建面板，宽度跟随父容器。按绘制顺序添加浮层后，调用 `guard_layers(root, exiting)`，传入最上层是否正在退场。退场结束前，遮罩会拦截指针和滚轮事件，包括延迟绘制的菜单。键盘输入在捕获阶段拦截。
+- 用 `show_toast` 将通知送入当前窗口右下角的 `ToastStack`。构建器会重复调用，ID 应保持稳定。相同 ID 会替换原通知并重新计时，不触发旧通知的关闭回调。不同 ID 的通知共用一个栈，鼠标悬停、键盘焦点进入通知栈或插件弹窗打开时暂停计时。
+- `Toast::duration(None)` 让通知常驻。点击通知、触发操作按钮、超时或调用 `dismiss_toast(id, window, cx)` 都会启动退场。`has_toast(id, window, cx)` 在卸载前返回真，`on_dismiss` 在卸载后调用一次。需要固定在页面内的通知仍可直接挂载 `Toast`。
+
+```rust
+use nyui::prelude::*;
+
+show_toast(window, cx, || {
+    Toast::new("save", ToastKind::Success, "文件已保存")
+});
+```
 
 ## 主题与动效
 
@@ -36,7 +51,13 @@ let config = UiConfig::with_theme(theme);
 - `Card` 提供容器，`Section` 增加标题和可选操作区。用 `SettingRow` 并排放置说明与控件，内容超出可用高度时，把页面置于有明确高度的 `ScrollArea` 中。
 - `Segmented` 由调用方保存选中值。用 `options` 提供名称和值，用 `on_change` 处理切换。可使用方向键在可用项间移动。
 - `Slider` 接受 GPUI Base 的 `Entity<SliderState>`。`NumberSliderState::new` 接受单值滑块，复用其范围、步长和 `ValueMapping`。输入非法值时 `value(cx)` 返回 `None`，按回车发出 `Invalid`，失焦回滚。用 `Change` 预览，`Release` 或 `PressEnter` 提交。外部读回用 `set_value` 同步，不会再次提交。
-- 外设中心通过 `../NyUI/crates/nyui` 接入。两个仓库应并排放置。运行 `cargo test --workspace --locked` 验证各自工作区，外设中心交互测试通过隔离通道检查指令。真实鼠标读回、板载写入和灯效显示需单独验收。
+
+## 业务接入
+
+将应用仓库与 NyUI 并排放置，两个应用工作区都通过 `../NyUI/crates/nyui` 引用本库。在各自的仓库根目录运行 `cargo test --workspace --locked`。
+
+- 外设中心通过隔离通道检查设备指令。真实鼠标读回、板载写入和灯效显示需单独验收。
+- ModStudio 使用 `CompositeAssets::with_custom` 加载产品资源，用 `ThemeBuilder` 注册 NTE 和 SP。两套产品主题将换肤时长设为 500 毫秒，业务令牌和分类配色由 `ModStudioThemeExt` 承载。主窗口通过 `show_toast` 显示状态与重试按钮，通过 `Dialog::into_panel()` 和 `guard_layers` 将弹窗接入原有的业务浮层顺序。WebView2 的显隐和焦点仍由应用协调。
 
 ## 验证
 
@@ -52,4 +73,4 @@ $env:NYUI_GALLERY_SMOKE = '1'
 try { cargo run --locked -p nyui-gallery } finally { Remove-Item Env:NYUI_GALLERY_SMOKE }
 ```
 
-`windows-shell` 当前仅预留依赖与特性开关。单实例、窗口位置、托盘、无边框标题栏以及 ModStudio 的迁移属于后续阶段。
+`windows-shell` 当前仅预留依赖与特性开关。单实例、窗口位置、托盘和无边框标题栏的共用实现留到阶段 4。
