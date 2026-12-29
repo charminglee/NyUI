@@ -204,13 +204,14 @@ impl TextInput {
 impl RenderOnce for TextInput {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = ThemeManager::current(cx);
-        let muted = match self.frame.surface {
-            Surface::Panel => theme.colors.text_muted,
-            Surface::Inverse => theme.colors.on_inverse_muted,
+        let m = &theme.metrics;
+        let (muted, height) = match self.frame.surface {
+            Surface::Panel => (theme.colors.text_muted, m.control_height),
+            Surface::Inverse => (theme.colors.on_inverse_muted, m.control_height + m.border * 2.),
         };
         self.frame
             .render(&self.state, window, cx)
-            .h(theme.metrics.control_height)
+            .h(height)
             .when_some(self.leading_icon, |el, icon| {
                 el.child(icon.render(theme.metrics.icon_size, muted))
             })

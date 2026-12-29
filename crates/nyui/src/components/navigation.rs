@@ -10,6 +10,7 @@ use crate::gpui::{
     InteractiveElement as _,
     IntoElement,
     ParentElement as _,
+    Pixels,
     RenderOnce,
     SharedString,
     StatefulInteractiveElement as _,
@@ -33,6 +34,7 @@ pub struct NavigationItem {
     label:      SharedString,
     surface:    Surface,
     icon:       Option<IconSource>,
+    icon_size:  Option<Pixels>,
     number:     Option<usize>,
     count:      Option<usize>,
     selected:   bool,
@@ -49,6 +51,7 @@ impl NavigationItem {
             label:      label.into(),
             surface:    Surface::Panel,
             icon:       None,
+            icon_size:  None,
             number:     None,
             count:      None,
             selected:   false,
@@ -66,6 +69,11 @@ impl NavigationItem {
 
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
         self.icon = Some(icon.into());
+        self
+    }
+
+    pub fn icon_size(mut self, size: Pixels) -> Self {
+        self.icon_size = Some(size);
         self
     }
 
@@ -114,12 +122,16 @@ impl RenderOnce for NavigationItem {
                 c.highlight,
             ),
             Surface::Inverse => (
-                c.on_inverse,
+                if self.selected && self.background.is_none() {
+                    c.on_accent
+                } else {
+                    c.on_inverse
+                },
                 c.inverse_hover,
                 c.inverse_pressed,
                 c.on_inverse,
                 e.inverse_disabled_opacity,
-                c.inverse_pressed,
+                c.accent,
             ),
         };
         let row = div()
@@ -137,7 +149,9 @@ impl RenderOnce for NavigationItem {
                         .child(format!("{number:02}")),
                 )
             })
-            .when_some(self.icon, |el, icon| el.child(icon.render(m.icon_size, text)))
+            .when_some(self.icon, |el, icon| {
+                el.child(icon.render(self.icon_size.unwrap_or(m.icon_size), text))
+            })
             .child(div().flex_1().min_w_0().truncate().child(self.label.clone()))
             .when_some(self.count, |el, count| {
                 el.child(div().text_size(ty.label.size).child(count.to_string()))
@@ -231,7 +245,7 @@ impl RenderOnce for NavList {
             item.sliding = true;
             let color = match item.surface {
                 Surface::Panel => theme.colors.highlight,
-                Surface::Inverse => theme.colors.inverse_pressed,
+                Surface::Inverse => theme.colors.accent,
             };
             let state = window.use_keyed_state((self.id, "highlight"), cx, |_, _| NavHighlightState::default());
             let slide = theme.motion.slide.transition();

@@ -17,6 +17,7 @@ use crate::gpui::{
     StatefulInteractiveElement as _,
     Styled as _,
     Window,
+    div,
 };
 use crate::i18n::strings;
 use crate::motion::{mix_color, transition};
@@ -226,11 +227,16 @@ impl RenderOnce for Button {
             self.icon.filter(|_| !self.loading)
         };
         let icon = icon.map(|icon| {
-            if (self.loading || self.spin_icon && !disabled) && !cx.reduce_motion() && window.is_visible() {
+            let image = if (self.loading || self.spin_icon && !disabled) && !cx.reduce_motion() && window.is_visible() {
                 icon.render_spinning(m.icon_size, fg, theme.motion.spin)
             } else {
                 icon.render(m.icon_size, fg)
-            }
+            };
+            div()
+                .debug_selector(|| format!("{}-icon", self.id))
+                .size(m.icon_size)
+                .flex_shrink_0()
+                .child(image)
         });
         let opacity = if inverse {
             theme.elevation.inverse_disabled_opacity

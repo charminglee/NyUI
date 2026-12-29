@@ -124,7 +124,8 @@ impl Toggle {
             .gap(m.spacing.md)
             .rounded(m.radius.sm)
             .when_some(self.row_reveal, |el, alpha| {
-                el.opacity(alpha).min_h(m.control_height_sm).min_w(m.control_height_sm)
+                let hit = m.check_size + m.spacing.sm;
+                el.opacity(alpha).min_h(hit).min_w(hit)
             })
             .when(self.disabled, |el| el.opacity(opacity))
             .when(!self.disabled, |el| {
