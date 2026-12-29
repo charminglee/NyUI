@@ -4,6 +4,7 @@ pub use gpui_kit::{App, Context, Entity, SharedString, Window, WindowOptions, di
 
 pub use crate::components::*;
 pub use crate::motion::ReduceMotionPreference;
+pub use crate::overlay::{close_dialog, confirm, has_dialog, open_dialog};
 pub use crate::theme::{ThemeBuilder, ThemeExtension, ThemeId, ThemeManager, ThemeMode, ThemeRegistry};
 pub use crate::tokens::Density;
 pub use crate::{CompositeAssets, UiConfig, UiStrings, gpui, init, open_window, set_strings, strings};

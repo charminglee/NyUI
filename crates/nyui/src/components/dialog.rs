@@ -33,6 +33,7 @@ pub struct Dialog {
     content:     Vec<AnyElement>,
     actions:     Vec<AnyElement>,
     on_dismiss:  Option<OnDismiss>,
+    host_focus:  Option<FocusHandle>,
 }
 
 impl Dialog {
@@ -47,6 +48,7 @@ impl Dialog {
             content:     Vec::new(),
             actions:     Vec::new(),
             on_dismiss:  None,
+            host_focus:  None,
         }
     }
 
@@ -84,6 +86,18 @@ impl Dialog {
         self.on_dismiss = Some(Box::new(callback));
         self
     }
+
+    pub(crate) fn hosted(mut self, focus: FocusHandle, close: impl Fn(&mut Window, &mut App) -> bool+'static) -> Self {
+        self.host_focus = Some(focus);
+        let dismiss = self.on_dismiss.take();
+        self.on_dismiss(move |window, cx| {
+            if close(window, cx)
+                && let Some(dismiss) = &dismiss
+            {
+                dismiss(window, cx);
+            }
+        })
+    }
 }
 
 impl RenderOnce for Dialog {
@@ -112,20 +126,26 @@ impl RenderOnce for Dialog {
                 c.on_inverse_muted,
             ),
         };
-        let focus = window.use_keyed_state((self.id.clone(), "focus"), cx, |window, cx| {
-            let focus = cx.focus_handle();
-            let previous = window.focused(cx);
-            cx.on_release_in(window, move |focus: &mut FocusHandle, window, cx| {
-                if let Some(previous) = previous
-                    && (window.focused(cx).is_none() || focus.contains_focused(window, cx))
-                {
-                    previous.focus(window, cx);
-                }
-            })
-            .detach();
-            let handle = focus.clone();
-            window.defer(cx, move |window, cx| handle.focus(window, cx));
-            focus
+        let hosted = self.host_focus.is_some();
+        let focus = self.host_focus.unwrap_or_else(|| {
+            window
+                .use_keyed_state((self.id.clone(), "focus"), cx, |window, cx| {
+                    let focus = cx.focus_handle();
+                    let previous = window.focused(cx);
+                    cx.on_release_in(window, move |focus: &mut FocusHandle, window, cx| {
+                        if let Some(previous) = previous
+                            && (window.focused(cx).is_none() || focus.contains_focused(window, cx))
+                        {
+                            previous.focus(window, cx);
+                        }
+                    })
+                    .detach();
+                    let handle = focus.clone();
+                    window.defer(cx, move |window, cx| handle.focus(window, cx));
+                    focus
+                })
+                .read(cx)
+                .clone()
         });
         let progress = presence_pair((self.id.clone(), "open"), true, theme.motion.dialog.clone(), window, cx).progress;
         let viewport = window.viewport_size();
@@ -214,7 +234,13 @@ impl RenderOnce for Dialog {
                 )
             });
         let dialog = base::Dialog::new(cx)
-            .focus_handle(focus.read(cx).clone())
+            .focus_handle(focus)
+            .when(hosted, |dialog| {
+                dialog.on_ok(|_, _, cx| {
+                    cx.propagate();
+                    false
+                })
+            })
             .accessibility_label(self.title)
             .when_some(self.description, |dialog, text| dialog.accessibility_description(text))
             .when_some(self.on_dismiss, |dialog, dismiss| {

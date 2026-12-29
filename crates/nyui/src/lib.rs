@@ -3,6 +3,7 @@ pub use gpui_kit as gpui;
 pub use gpui_kit::open_window;
 pub use i18n::{UiStrings, set_strings, strings};
 pub use init::{UiConfig, init};
+pub use overlay::{close_dialog, confirm, has_dialog, open_dialog};
 
 mod adapter;
 pub mod assets;
