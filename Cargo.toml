@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/nyui", "crates/nyui-gallery"]
+members = ["crates/nyui", "crates/nyui-gallery", "crates/nyui-win32"]
 
 [profile.dev]
 debug = 0

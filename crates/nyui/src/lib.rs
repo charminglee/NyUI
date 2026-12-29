@@ -25,6 +25,8 @@ pub mod overlay;
 pub mod prelude;
 pub mod theme;
 pub mod tokens;
+#[cfg(all(windows, feature = "windows-shell"))]
+pub mod windows_shell;
 
 #[cfg(test)]
 mod tests;
