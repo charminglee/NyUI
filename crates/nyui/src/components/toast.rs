@@ -29,8 +29,9 @@ use crate::gpui::{
     Window,
     div,
 };
-use crate::motion::{mix_color, presence_pair};
+use crate::motion::{Presence, mix_color, presence_pair};
 use crate::theme::ThemeManager;
+use crate::tokens::MotionSpec;
 
 pub type ToastKind = StatusTone;
 pub(crate) type OnDismiss = Box<dyn Fn(&mut Window, &mut App)>;
@@ -140,6 +141,7 @@ pub struct Toast {
     kind: ToastKind,
     message: SharedString,
     icon: Option<IconSource>,
+    icon_motion: Option<MotionSpec>,
     pub(crate) duration: Option<Duration>,
     action: Option<(Button, OnAction)>,
     pub(crate) on_dismiss: Option<OnDismiss>,
@@ -152,6 +154,7 @@ impl Toast {
             kind,
             message: message.into(),
             icon: None,
+            icon_motion: None,
             duration: Some(Duration::from_millis(4200)),
             action: None,
             on_dismiss: None,
@@ -160,6 +163,11 @@ impl Toast {
 
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
         self.icon = Some(icon.into());
+        self
+    }
+
+    pub fn icon_motion(mut self, motion: MotionSpec) -> Self {
+        self.icon_motion = Some(motion);
         self
     }
 
@@ -197,6 +205,23 @@ impl Toast {
             ToastKind::Warning => IconName::TriangleAlert.into(),
             ToastKind::Error => IconName::CircleX.into(),
         });
+        let icon = if let Some(motion) = self.icon_motion {
+            let t = Presence::new((key.clone(), "icon"), true)
+                .transition(motion.transition())
+                .sample(window, cx)
+                .progress;
+            div()
+                .size(m.icon_size)
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .opacity(t.clamp(0., 1.))
+                .child(icon.render(m.icon_size * (0.85 + 0.15 * t).clamp(0.82, 1.06), color))
+                .into_any_element()
+        } else {
+            icon.render(m.icon_size, color)
+        };
         let exiting = status == ToastTransitionStatus::Ending;
         let progress = presence_pair(
             (key.clone(), "visible"),
@@ -237,7 +262,7 @@ impl Toast {
                     dismiss(window, cx);
                 })
             })
-            .child(icon.render(m.icon_size, color))
+            .child(icon)
             .child(div().min_w_0().flex_1().child(self.message))
             .when_some(self.action, |body, (button, action)| {
                 body.child(
