@@ -21,20 +21,28 @@ use crate::tokens::Colors;
 pub mod button;
 pub mod dialog;
 pub mod editor;
+pub mod effect;
 pub mod inline_notice;
 pub mod input;
 pub mod menu;
+pub mod navigation;
+pub mod progress;
 pub mod select;
+pub mod split;
 pub mod toast;
 pub mod toggle;
 
 pub use button::{Button, ButtonOverride, ButtonSize, ButtonVariant};
 pub use dialog::Dialog;
 pub use editor::{CodeDocument, CodeEditor, SyntaxKind};
+pub use effect::{HighlightEffect, HighlightPaint, Ripple};
 pub use inline_notice::InlineNotice;
 pub use input::{FormField, InputEvent, InputState, TextArea, TextInput, TextareaState};
 pub use menu::{ContextMenu, popup_menu_separator, popup_menu_surface};
+pub use navigation::{NavList, NavigationItem};
+pub use progress::{ProgressBar, ProgressTone};
 pub use select::{Select, SelectMenu, SelectOption};
+pub use split::SplitPane;
 pub use toast::{Toast, ToastKind};
 pub use toggle::{CheckboxState, Toggle, ToggleKind};
 

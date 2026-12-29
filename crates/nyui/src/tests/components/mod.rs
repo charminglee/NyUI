@@ -2,6 +2,8 @@ mod button;
 mod dialog;
 mod inline_notice;
 mod menu;
+mod progress;
 mod select;
+mod split;
 mod toast;
 mod toggle;
