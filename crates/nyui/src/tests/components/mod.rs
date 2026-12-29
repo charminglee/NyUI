@@ -1,8 +1,11 @@
 mod button;
 mod dialog;
 mod inline_notice;
+mod layout;
 mod menu;
 mod progress;
+mod scroll_area;
+mod segmented;
 mod select;
 mod split;
 mod toast;

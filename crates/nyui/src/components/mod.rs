@@ -24,10 +24,14 @@ pub mod editor;
 pub mod effect;
 pub mod inline_notice;
 pub mod input;
+pub mod layout;
 pub mod menu;
 pub mod navigation;
 pub mod progress;
+pub mod scroll_area;
+pub mod segmented;
 pub mod select;
+pub mod slider;
 pub mod split;
 pub mod toast;
 pub mod toggle;
@@ -38,10 +42,23 @@ pub use editor::{CodeDocument, CodeEditor, SyntaxKind};
 pub use effect::{HighlightEffect, HighlightPaint, Ripple};
 pub use inline_notice::InlineNotice;
 pub use input::{FormField, InputEvent, InputState, TextArea, TextInput, TextareaState};
+pub use layout::{Card, Divider, EmptyState, Section, SettingRow};
 pub use menu::{ContextMenu, popup_menu_separator, popup_menu_surface};
 pub use navigation::{NavList, NavigationItem};
 pub use progress::{ProgressBar, ProgressTone};
+pub use scroll_area::ScrollArea;
+pub use segmented::Segmented;
 pub use select::{Select, SelectMenu, SelectOption};
+pub use slider::{
+    NumberSlider,
+    NumberSliderEvent,
+    NumberSliderState,
+    Slider,
+    SliderEvent,
+    SliderState,
+    SliderValue,
+    ValueMapping,
+};
 pub use split::SplitPane;
 pub use toast::{Toast, ToastKind};
 pub use toggle::{CheckboxState, Toggle, ToggleKind};
