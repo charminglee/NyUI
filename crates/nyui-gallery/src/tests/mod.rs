@@ -18,7 +18,7 @@ fn gallery_switches_stories_and_updates_global_controls(cx: &mut TestAppContext)
         Root::new(gallery, window, cx)
     });
     let view = view.unwrap();
-    window.simulate_resize(size(px(940.), px(600.)));
+    window.simulate_resize(size(px(940.), px(680.)));
     window.run_until_parked();
     let click = |id: &'static str, window: &mut gpui::VisualTestContext| {
         let bounds = window.debug_bounds(id).unwrap_or_else(|| panic!("未找到 {id}"));
@@ -34,6 +34,7 @@ fn gallery_switches_stories_and_updates_global_controls(cx: &mut TestAppContext)
         "Split",
         "Navigation",
         "Motion",
+        "Settings",
     ]
     .into_iter()
     .enumerate()
@@ -41,6 +42,19 @@ fn gallery_switches_stories_and_updates_global_controls(cx: &mut TestAppContext)
         click(key, window);
         window.update(|_, cx| assert_eq!(view.read(cx).story, index));
     }
+    click("response-segment-1", window);
+    window.update(|_, cx| assert_eq!(view.read(cx).mode, 1));
+    click("reset", window);
+    click("reset-settings-confirm", window);
+    window.update(|w, cx| {
+        assert!(!has_dialog(w, cx));
+        assert_eq!(view.read(cx).mode, 0);
+    });
+    click("Feedback", window);
+    click("标准弹窗", window);
+    window.update(|w, cx| assert!(has_dialog(w, cx)));
+    click("close-preview", window);
+    window.update(|w, cx| assert!(!has_dialog(w, cx)));
     click("青绿", window);
     click("night", window);
     click("density", window);

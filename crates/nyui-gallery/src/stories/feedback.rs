@@ -11,16 +11,30 @@ const MESSAGES: [(StatusTone, &str, &str); 4] = [
     (StatusTone::Error, "错误", "保存失败，请检查目录权限"),
 ];
 
+fn preview(surface: Surface, window: &mut Window, cx: &mut App) {
+    open_dialog(window, cx, move |_, _| {
+        Dialog::new("preview", "文件详情")
+            .surface(surface)
+            .subtitle("工作区 / NyUI")
+            .description("示例文件包含亮色和深色两套主题。")
+            .body("theme.rs")
+            .notice("按 Esc 也可以关闭窗口。")
+            .action(
+                Button::new("close-preview")
+                    .label("关闭")
+                    .variant(ButtonVariant::Primary)
+                    .on_click(|_, window, cx| close_dialog(window, cx)),
+            )
+    });
+}
+
 impl Gallery {
     pub(crate) fn feedback(&self, cx: &Context<Self>) -> Div {
         let theme = ThemeManager::current(cx);
         let dialogs = [(Surface::Panel, "标准弹窗"), (Surface::Inverse, "反色弹窗")].map(|(surface, label)| {
             Button::new(label)
                 .label(label)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.dialog = Some(surface);
-                    cx.notify();
-                }))
+                .on_click(move |_, window, cx| preview(surface, window, cx))
         });
         let notifications = MESSAGES.into_iter().map(|(tone, label, _)| {
             Button::new(label)
@@ -78,32 +92,6 @@ impl Gallery {
     }
 
     pub(crate) fn overlays(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        if let Some(surface) = self.dialog {
-            let view = cx.weak_entity();
-            let close = Button::new("close-preview")
-                .label("关闭")
-                .variant(ButtonVariant::Primary)
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.dialog = None;
-                    cx.notify();
-                }));
-            return Some(
-                Dialog::new("preview", "文件详情")
-                    .surface(surface)
-                    .subtitle("工作区 / NyUI")
-                    .description("示例文件包含亮色和深色两套主题。")
-                    .body("theme.rs")
-                    .notice("按 Esc 也可以关闭窗口。")
-                    .action(close)
-                    .on_dismiss(move |_, cx| {
-                        let _ = view.update(cx, |this, cx| {
-                            this.dialog = None;
-                            cx.notify();
-                        });
-                    })
-                    .into_any_element(),
-            );
-        }
         let (serial, tone) = self.toast?;
         let message = MESSAGES.iter().find(|(t, _, _)| *t == tone)?.2;
         let view = cx.weak_entity();
@@ -119,9 +107,9 @@ impl Gallery {
                                 .label("详情")
                                 .variant(ButtonVariant::Ghost)
                                 .size(ButtonSize::Small),
-                            cx.listener(|this, _, _, cx| {
+                            cx.listener(|this, _, window, cx| {
                                 this.toast = None;
-                                this.dialog = Some(Surface::Panel);
+                                preview(Surface::Panel, window, cx);
                                 cx.notify();
                             }),
                         )

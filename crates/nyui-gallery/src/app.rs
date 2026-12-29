@@ -3,7 +3,7 @@ use nyui::motion::set_reduce_motion_preference;
 use nyui::prelude::*;
 use nyui::theme::ResolvedTheme;
 
-const STORIES: [(&str, &str, IconName); 8] = [
+const STORIES: [(&str, &str, IconName); 9] = [
     ("主题概览", "Foundation", IconName::Palette),
     ("操作按钮", "Button", IconName::MousePointerClick),
     ("表单与输入", "Form", IconName::TextCursorInput),
@@ -12,6 +12,7 @@ const STORIES: [(&str, &str, IconName); 8] = [
     ("分栏布局", "Split", IconName::Columns2),
     ("导航与高亮", "Navigation", IconName::Waypoints),
     ("动效", "Motion", IconName::Activity),
+    ("设置组合", "Settings", IconName::Settings2),
 ];
 
 const DENSITIES: [(Density, &str); 3] = [
@@ -76,7 +77,9 @@ pub(crate) struct Gallery {
     pub(crate) nav:           usize,
     pub(crate) ripple:        Option<Ripple>,
     pub(crate) active_motion: bool,
-    pub(crate) dialog:        Option<Surface>,
+    pub(crate) volume:        Entity<SliderState>,
+    pub(crate) scale:         Entity<NumberSliderState>,
+    pub(crate) mode:          usize,
     pub(crate) toast:         Option<(usize, StatusTone)>,
     pub(crate) progress:      usize,
 }
@@ -123,7 +126,20 @@ impl Gallery {
             nav: 0,
             ripple: None,
             active_motion: false,
-            dialog: None,
+            volume: cx.new(|_| SliderState::new().min(0.).max(100.).step(1.).default_value(65.)),
+            scale: cx.new(|cx| {
+                NumberSliderState::new(
+                    SliderState::new()
+                        .min(100.)
+                        .max(35000.)
+                        .step(1.)
+                        .mapping(ValueMapping::Logarithmic)
+                        .default_value(800.),
+                    window,
+                    cx,
+                )
+            }),
+            mode: 0,
             toast: None,
             progress: 3,
         }
@@ -305,41 +321,37 @@ impl Render for Gallery {
             4 => self.feedback(cx).into_any_element(),
             5 => self.split(window, cx).into_any_element(),
             6 => self.navigation(window, cx).into_any_element(),
-            _ => self.motion(window, cx).into_any_element(),
+            7 => self.motion(window, cx).into_any_element(),
+            _ => self.settings(cx).into_any_element(),
         };
-        let body = div()
-            .id(("story", self.story))
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .child(
-                div()
-                    .w_full()
-                    .flex()
-                    .flex_col()
-                    .gap(px(20.))
-                    .p(px(28.))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(14.))
-                            .child(
-                                div()
-                                    .text_size(ty.heading.size)
-                                    .line_height(ty.heading.line_height)
-                                    .font_weight(ty.bold)
-                                    .child(title),
-                            )
-                            .child(
-                                div()
-                                    .text_color(c.text_muted)
-                                    .font_family(ty.mono_family.clone())
-                                    .child(key),
-                            ),
-                    )
-                    .child(content),
-            );
+        let body = ScrollArea::new(("story", self.story)).flex_1().child(
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .gap(px(20.))
+                .p(px(28.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(14.))
+                        .child(
+                            div()
+                                .text_size(ty.heading.size)
+                                .line_height(ty.heading.line_height)
+                                .font_weight(ty.bold)
+                                .child(title),
+                        )
+                        .child(
+                            div()
+                                .text_color(c.text_muted)
+                                .font_family(ty.mono_family.clone())
+                                .child(key),
+                        ),
+                )
+                .child(content),
+        );
         div()
             .size_full()
             .relative()
