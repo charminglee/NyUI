@@ -7,6 +7,7 @@ use crate::gpui::{
     Bounds,
     ClickEvent,
     ElementId,
+    FontWeight,
     InteractiveElement as _,
     IntoElement,
     ParentElement as _,
@@ -30,40 +31,48 @@ type OnSelect = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 #[derive(IntoElement)]
 pub struct NavigationItem {
-    id:         SharedString,
-    label:      SharedString,
-    surface:    Surface,
-    icon:       Option<IconSource>,
-    icon_size:  Option<Pixels>,
-    number:     Option<usize>,
-    count:      Option<usize>,
-    selected:   bool,
-    disabled:   bool,
-    background: Option<AnyElement>,
-    sliding:    bool,
-    on_select:  Option<OnSelect>,
+    id:          SharedString,
+    label:       SharedString,
+    label_style: Option<(Pixels, FontWeight)>,
+    surface:     Surface,
+    icon:        Option<IconSource>,
+    icon_size:   Option<Pixels>,
+    number:      Option<usize>,
+    count:       Option<usize>,
+    selected:    bool,
+    disabled:    bool,
+    background:  Option<AnyElement>,
+    sliding:     bool,
+    on_select:   Option<OnSelect>,
 }
 
 impl NavigationItem {
     pub fn new(id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
         Self {
-            id:         id.into(),
-            label:      label.into(),
-            surface:    Surface::Panel,
-            icon:       None,
-            icon_size:  None,
-            number:     None,
-            count:      None,
-            selected:   false,
-            disabled:   false,
-            background: None,
-            sliding:    false,
-            on_select:  None,
+            id:          id.into(),
+            label:       label.into(),
+            label_style: None,
+            surface:     Surface::Panel,
+            icon:        None,
+            icon_size:   None,
+            number:      None,
+            count:       None,
+            selected:    false,
+            disabled:    false,
+            background:  None,
+            sliding:     false,
+            on_select:   None,
         }
     }
 
     pub fn surface(mut self, surface: Surface) -> Self {
         self.surface = surface;
+        self
+    }
+
+    /// 固定名称的字号与字重，使选中状态不再改变名称和计数的字重。
+    pub fn label_style(mut self, size: Pixels, weight: FontWeight) -> Self {
+        self.label_style = Some((size, weight));
         self
     }
 
@@ -152,7 +161,16 @@ impl RenderOnce for NavigationItem {
             .when_some(self.icon, |el, icon| {
                 el.child(icon.render(self.icon_size.unwrap_or(m.icon_size), text))
             })
-            .child(div().flex_1().min_w_0().truncate().child(self.label.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .when_some(self.label_style, |el, (size, weight)| {
+                        el.text_size(size).font_weight(weight)
+                    })
+                    .child(self.label.clone()),
+            )
             .when_some(self.count, |el, count| {
                 el.child(div().text_size(ty.label.size).child(count.to_string()))
             });
@@ -170,7 +188,7 @@ impl RenderOnce for NavigationItem {
             .text_size(ty.body.size)
             .line_height(ty.body.line_height)
             .font_weight(
-                if self.selected {
+                if self.selected && self.label_style.is_none() {
                     ty.subtitle.weight
                 } else {
                     ty.body.weight
