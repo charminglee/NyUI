@@ -23,6 +23,7 @@ use crate::i18n::strings;
 use crate::motion::{mix_color, transition};
 use crate::theme::ThemeManager;
 
+#[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ButtonVariant {
     Primary,
@@ -33,6 +34,7 @@ pub enum ButtonVariant {
     Inverse,
 }
 
+#[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ButtonSize {
     Compact,

@@ -123,6 +123,7 @@ impl RenderOnce for Slider {
     }
 }
 
+#[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum NumberSliderEvent {
     Change(f32),

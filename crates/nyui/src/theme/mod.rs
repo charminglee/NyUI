@@ -23,6 +23,8 @@ impl<T: Into<SharedString>> From<T> for ThemeId {
     }
 }
 
+#[non_exhaustive]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ThemeMode {
     Light,
@@ -135,6 +137,7 @@ impl ThemeDefinition {
     }
 }
 
+#[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ThemeError {
     Duplicate(ThemeId),

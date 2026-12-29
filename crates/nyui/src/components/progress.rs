@@ -24,6 +24,7 @@ use crate::i18n::strings;
 use crate::motion::{Transition, transition};
 use crate::theme::ThemeManager;
 
+#[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum ProgressTone {
     #[default]

@@ -34,6 +34,7 @@ use crate::theme::{ResolvedTheme, ThemeManager};
 #[path = "../tests/components/input.rs"]
 mod tests;
 
+#[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SyntaxKind {
     Comment,

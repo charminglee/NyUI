@@ -17,6 +17,7 @@ use crate::gpui::{
 use crate::motion::{mix_color, transition};
 use crate::theme::{ResolvedTheme, ThemeManager};
 
+#[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToggleKind {
     Switch,

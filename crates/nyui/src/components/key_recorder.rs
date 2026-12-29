@@ -25,6 +25,7 @@ use crate::gpui::{
 use crate::theme::ThemeManager;
 
 /// 只报告获得焦点的录制区内的输入。按键映射、时间间隔和录制上限由宿主决定。
+#[non_exhaustive]
 pub enum RecorderEvent {
     KeyDown(Keystroke),
     KeyUp(Keystroke),
