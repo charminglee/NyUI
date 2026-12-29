@@ -51,6 +51,19 @@ let config = UiConfig::with_theme(theme);
 - `Card` 提供容器，`Section` 增加标题和可选操作区。用 `SettingRow` 并排放置说明与控件，内容超出可用高度时，把页面置于有明确高度的 `ScrollArea` 中。
 - `Segmented` 由调用方保存选中值。用 `options` 提供名称和值，用 `on_change` 处理切换。可使用方向键在可用项间移动。
 - `Slider` 接受 GPUI Base 的 `Entity<SliderState>`。`NumberSliderState::new` 接受单值滑块，复用其范围、步长和 `ValueMapping`。输入非法值时 `value(cx)` 返回 `None`，按回车发出 `Invalid`，失焦回滚。用 `Change` 预览，`Release` 或 `PressEnter` 提交。外部读回用 `set_value` 同步，不会再次提交。
+- `ColorPicker` 用 `0xRRGGBB` 色板呈现受控单选，非法文本与自定义色可以暂不选中预设。输入框的格式校验由宿主保留。`Tabs` 提供水平或垂直标签，方向键在可用标签间移动焦点，激活后再提交选择。
+- `KeyRecorder` 仅在传入的 `FocusHandle` 获得焦点时报告键盘、修饰键、鼠标和滚轮输入。按住重复事件会被过滤，Esc 发出 `RecorderEvent::Stop`。宿主负责在失焦或停用时结束录制并补齐按键释放，不在库内保存输入。
+- `Badge` 和 `StatusDot` 从主题取得文字、边框和状态色。为状态点提供可读标签，避免只用颜色区分状态。
+- `Sheet` 由宿主控制开关。作为窗口根布局的最后一个子项保持挂载，以相同 ID 传入关闭状态，让退场动画、输入保护和焦点归还执行完毕。画廊的「反馈与浮层 → 工作区抽屉」演示这些组件的配合。
+
+## Windows 桌面外壳
+
+在 Windows 上给 `nyui` 启用 `windows-shell` 后，可从 `nyui::windows_shell` 引入以下模块。可额外启用 `serde` 来序列化 `SavedPlacement`。后台进程和命令行可以单独依赖 [nyui-win32](../crates/nyui-win32)，复用同一份单实例与托盘实现，无需链接 GPUI 或启动异步运行时。
+
+- [instance](../crates/nyui-win32/src/instance.rs) 以命名互斥锁区分会话。主实例要保留 `InstanceGuard`，已有实例时调用 `wake_existing`。优先唤醒托盘消息窗，找不到时按应用标题恢复可见窗口。
+- [placement](../crates/nyui/src/windows_shell/placement.rs) 从 `capture` 取得相对工作区的逻辑位置与普通外框尺寸。用 `plan_restore` 的显示器和普通窗口边界创建窗口，窗口创建回调中调用 `apply_after_open`，待尺寸落稳后恢复最大化。按客户区保存尺寸的旧应用可选 `with_client_size()`，并继续自行保存客户区宽高。
+- [tray](../crates/nyui/src/windows_shell/tray.rs) 由消息线程持有 `TrayHandle`，以异步通道接收单击、右键、悬停、唤醒和资源管理器重建事件。图标恢复失败时自动重试。弹出菜单先以 `popup_menu_options` 隐藏创建，在窗口更新回调中取得 `TrayWindow`，回调返回后立即调用 `show_popup_menu`，让 Win32 尺寸变更能同步送达 GPUI。
+- [titlebar](../crates/nyui/src/windows_shell/titlebar.rs) 提供透明标题栏、拖动区、额外操作和系统按钮。标准关闭按钮的回调返回 `false` 可拦截关闭。系统关闭请求需另行注册 `on_window_should_close`，两个入口都要执行应用所需的保存逻辑。
 
 ## 业务接入
 
@@ -65,12 +78,11 @@ let config = UiConfig::with_theme(theme);
 
 ```powershell
 cargo test --workspace --locked
+cargo test --workspace --locked --features windows-shell,serde
 cargo +nightly fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo clippy --workspace --all-targets --locked --features windows-shell,serde -- -D warnings
 cargo run --locked --example minimal_app
 cargo run --locked -p nyui-gallery
 $env:NYUI_GALLERY_SMOKE = '1'
 try { cargo run --locked -p nyui-gallery } finally { Remove-Item Env:NYUI_GALLERY_SMOKE }
 ```
-
-`windows-shell` 当前仅预留依赖与特性开关。单实例、窗口位置、托盘和无边框标题栏的共用实现留到阶段 4。
