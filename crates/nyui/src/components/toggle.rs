@@ -193,7 +193,7 @@ impl RenderOnce for Toggle {
                             .top(inset)
                             .size(m.switch_height - inset * 2.)
                             .rounded_full()
-                            .bg(c.control_thumb),
+                            .bg(mix_color(c.control_thumb, c.on_accent, t)),
                     );
                 let control = Switch::new(self.id.clone())
                     .checked(checked)

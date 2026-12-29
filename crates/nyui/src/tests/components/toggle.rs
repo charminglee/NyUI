@@ -25,6 +25,7 @@ impl Render for Toggles {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .flex()
+            .p(px(12.))
             .gap(px(16.))
             .child(
                 Toggle::switch("auto", "自动保存")
@@ -81,5 +82,32 @@ fn switch_and_mixed_checkbox_respond_to_click_and_space(cx: &mut TestAppContext)
         assert_eq!(view.read(cx).check, CheckboxState::Unchecked);
         window.click("locked", cx);
         assert_eq!(window.find("locked").disabled(), Some(true));
+    });
+}
+
+#[gpui::test]
+fn a_white_accent_uses_a_contrasting_thumb_when_enabled(cx: &mut TestAppContext) {
+    use crate::theme::{ThemeBuilder, ThemeManager};
+
+    cx.update(|cx| {
+        let theme = ThemeBuilder::dark("mono").accent(gpui::rgb(0xFAFAFA)).build();
+        let mut config = crate::UiConfig::with_theme(theme);
+        config.reduce_motion = crate::motion::ReduceMotionPreference::Reduce;
+        crate::init(config, cx).unwrap();
+    });
+    let (_, w) = cx.add_window_view(|_, _| Toggles {
+        switch: true,
+        check:  CheckboxState::Unchecked,
+    });
+    w.update(|window, cx| {
+        window.render_frame(cx);
+        let theme = ThemeManager::current(cx);
+        let bounds = window.find("auto").bounds();
+        let thumb = window.painted_quads().into_iter().find(|q| {
+            q.background == theme.colors.on_accent.into()
+                && q.bounds.size.width == q.bounds.size.height
+                && q.bounds.origin.x.as_f32() / window.scale_factor() < bounds.right().as_f32()
+        });
+        assert!(thumb.is_some());
     });
 }
