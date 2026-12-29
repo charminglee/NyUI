@@ -136,7 +136,7 @@ impl Metrics {
             &mut self.control_height_sm,
             &mut self.nav_item_height,
         ] {
-            *value = *value * factor;
+            *value *= factor;
         }
     }
 

@@ -31,7 +31,7 @@ impl PresenceSpec {
     pub fn new(enter_ms: u64, exit_ms: u64) -> Self {
         Self {
             enter: MotionSpec::new(enter_ms, Easing::EaseOut),
-            exit:  MotionSpec::new(exit_ms, Easing::EaseIn),
+            exit:  MotionSpec::new(exit_ms, Easing::EaseOut),
         }
     }
 }

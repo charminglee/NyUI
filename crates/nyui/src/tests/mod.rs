@@ -1,8 +1,7 @@
-mod theme {
-    mod extension;
-    mod manager;
-}
-
-mod tokens {
-    mod colors;
-}
+mod assets;
+mod components;
+pub(crate) mod fixture;
+mod init;
+mod motion;
+mod theme;
+mod tokens;

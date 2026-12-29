@@ -1,0 +1,108 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use gpui_kit::assets::IconName;
+use gpui_kit::{
+    AnyElement,
+    Hsla,
+    IntoElement,
+    Pixels,
+    RenderImage,
+    SharedString,
+    Styled,
+    TimedTransformation,
+    Transformation,
+    img,
+    svg,
+};
+
+use crate::tokens::Colors;
+
+pub mod button;
+pub mod inline_notice;
+pub mod toast;
+
+pub use button::{Button, ButtonOverride, ButtonSize, ButtonVariant};
+pub use inline_notice::InlineNotice;
+pub use toast::{Toast, ToastKind};
+
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Surface {
+    #[default]
+    Panel,
+    Inverse,
+}
+
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StatusTone {
+    #[default]
+    Info,
+    Success,
+    Warning,
+    Error,
+}
+
+impl StatusTone {
+    pub fn color(self, colors: &Colors) -> Hsla {
+        match self {
+            Self::Info => colors.accent,
+            Self::Success => colors.success,
+            Self::Warning => colors.warning,
+            Self::Error => colors.danger,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum IconSource {
+    Name(IconName),
+    Path(SharedString),
+    Image(Arc<RenderImage>),
+}
+
+impl From<IconName> for IconSource {
+    fn from(name: IconName) -> Self {
+        Self::Name(name)
+    }
+}
+
+impl From<&'static str> for IconSource {
+    fn from(path: &'static str) -> Self {
+        Self::Path(path.into())
+    }
+}
+
+impl From<SharedString> for IconSource {
+    fn from(path: SharedString) -> Self {
+        Self::Path(path)
+    }
+}
+
+impl From<Arc<RenderImage>> for IconSource {
+    fn from(image: Arc<RenderImage>) -> Self {
+        Self::Image(image)
+    }
+}
+
+impl IconSource {
+    pub fn render(&self, size: Pixels, color: Hsla) -> AnyElement {
+        self.render_spinning(size, color, Duration::ZERO)
+    }
+
+    pub fn render_spinning(&self, size: Pixels, color: Hsla, period: Duration) -> AnyElement {
+        let path = match self {
+            Self::Name(name) => name.path(),
+            Self::Path(path) => path.clone(),
+            Self::Image(image) => return img(image.clone()).flex_shrink_0().size(size).into_any_element(),
+        };
+        svg()
+            .path(path)
+            .flex_shrink_0()
+            .size(size)
+            .text_color(color)
+            .with_timed_transformation(TimedTransformation::rotation(period, Transformation::default()))
+            .into_any_element()
+    }
+}
