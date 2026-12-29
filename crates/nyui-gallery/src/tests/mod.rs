@@ -51,6 +51,16 @@ fn gallery_switches_stories_and_updates_global_controls(cx: &mut TestAppContext)
         assert_eq!(view.read(cx).mode, 0);
     });
     click("Feedback", window);
+    click("open-workspace", window);
+    click("label-color-2", window);
+    window.update(|_, cx| assert_eq!(view.read(cx).label_color, 0x7C3AED));
+    click("workspace-tabs-tab-1", window);
+    click("record-key", window);
+    window.simulate_keystrokes("ctrl-k");
+    window.run_until_parked();
+    window.update(|_, cx| assert!(view.read(cx).shortcut.is_some()));
+    click("workspace-sheet-close", window);
+    window.update(|_, cx| assert!(!view.read(cx).sheet_open));
     click("标准弹窗", window);
     window.update(|w, cx| assert!(has_dialog(w, cx)));
     click("close-preview", window);

@@ -29,6 +29,79 @@ fn preview(surface: Surface, window: &mut Window, cx: &mut App) {
 }
 
 impl Gallery {
+    pub(crate) fn workspace_sheet(&self, window: &Window, cx: &Context<Self>) -> Sheet {
+        let tabs = Tabs::new("workspace-tabs", self.sheet_tab)
+            .label("工作区设置")
+            .option("标签", 0)
+            .option("快捷键", 1)
+            .on_change(cx.listener(|this, &tab, _, cx| {
+                this.sheet_tab = tab;
+                cx.notify();
+            }));
+        let sheet = Sheet::new("workspace-sheet", self.sheet_open)
+            .title("工作区设置")
+            .body(tabs)
+            .on_close(cx.listener(|this, _, _, cx| {
+                this.sheet_open = false;
+                cx.notify();
+            }));
+        if self.sheet_tab == 0 {
+            let color = rgb(self.label_color);
+            sheet
+                .body(
+                    row()
+                        .child(StatusDot::new("color-preview", "标签颜色").bg(color))
+                        .child(Badge::new("工作区").border_color(color))
+                        .child(format!("#{:06X}", self.label_color)),
+                )
+                .body(
+                    ColorPicker::new("label-color", self.label_color)
+                        .label("标签色")
+                        .colors([0x087C68, 0x0284C7, 0x7C3AED, 0xCE3E35, 0xD97706])
+                        .on_change(cx.listener(|this, &hex, _, cx| {
+                            this.label_color = hex;
+                            cx.notify();
+                        })),
+                )
+        } else {
+            let active = self.recorder.is_focused(window);
+            let value = self.shortcut.clone().unwrap_or_else(|| "未设置".into());
+            let record = KeyRecorder::new(
+                "shortcut",
+                &self.recorder,
+                cx.listener(|this, event, window, cx| {
+                    match event {
+                        RecorderEvent::KeyDown(key) => {
+                            this.shortcut = Some(key.display(cx.platform_info().os).to_string())
+                        },
+                        RecorderEvent::Stop => {},
+                        _ => return,
+                    }
+                    window.blur(cx);
+                    cx.notify();
+                }),
+            )
+            .h(px(80.))
+            .child(
+                if active {
+                    "按下组合键，Esc 取消".to_owned()
+                } else {
+                    value
+                },
+            );
+            sheet
+                .body(record)
+                .body(
+                    Button::new("record-key")
+                        .label("录制快捷键")
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            window.focus(&this.recorder, cx);
+                            cx.notify();
+                        })),
+                )
+        }
+    }
+
     pub(crate) fn feedback(&self, cx: &Context<Self>) -> Div {
         let theme = ThemeManager::current(cx);
         let dialogs = [(Surface::Panel, "标准弹窗"), (Surface::Inverse, "反色弹窗")].map(|(surface, label)| {
@@ -59,7 +132,16 @@ impl Gallery {
         column()
             .child(
                 section("弹窗与通知", &theme)
-                    .child(row().children(dialogs))
+                    .child(
+                        row()
+                            .children(dialogs)
+                            .child(Button::new("open-workspace").label("工作区抽屉").on_click(cx.listener(
+                                |this, _, _, cx| {
+                                    this.sheet_open = true;
+                                    cx.notify();
+                                },
+                            ))),
+                    )
                     .child(row().children(notifications)),
             )
             .child(section("行内提示", &theme).children(notices))

@@ -81,6 +81,11 @@ pub(crate) struct Gallery {
     pub(crate) scale:         Entity<NumberSliderState>,
     pub(crate) mode:          usize,
     pub(crate) progress:      usize,
+    pub(crate) sheet_open:    bool,
+    pub(crate) sheet_tab:     usize,
+    pub(crate) label_color:   u32,
+    pub(crate) recorder:      gpui::FocusHandle,
+    pub(crate) shortcut:      Option<String>,
 }
 
 impl Gallery {
@@ -140,6 +145,11 @@ impl Gallery {
             }),
             mode: 0,
             progress: 3,
+            sheet_open: false,
+            sheet_tab: 0,
+            label_color: 0x087C68,
+            recorder: cx.focus_handle(),
+            shortcut: None,
         }
     }
 
@@ -368,5 +378,6 @@ impl Render for Gallery {
                     .child(self.toolbar(&theme, cx))
                     .child(body),
             )
+            .child(self.workspace_sheet(window, cx))
     }
 }
