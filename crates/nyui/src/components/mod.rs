@@ -20,17 +20,23 @@ use crate::tokens::Colors;
 
 pub mod button;
 pub mod dialog;
+pub mod editor;
 pub mod inline_notice;
+pub mod input;
 pub mod menu;
 pub mod select;
 pub mod toast;
+pub mod toggle;
 
 pub use button::{Button, ButtonOverride, ButtonSize, ButtonVariant};
 pub use dialog::Dialog;
+pub use editor::{CodeDocument, CodeEditor, SyntaxKind};
 pub use inline_notice::InlineNotice;
+pub use input::{FormField, InputEvent, InputState, TextArea, TextInput, TextareaState};
 pub use menu::{ContextMenu, popup_menu_separator, popup_menu_surface};
 pub use select::{Select, SelectMenu, SelectOption};
 pub use toast::{Toast, ToastKind};
+pub use toggle::{CheckboxState, Toggle, ToggleKind};
 
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
