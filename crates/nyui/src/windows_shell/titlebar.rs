@@ -107,8 +107,7 @@ impl RenderOnce for TitleBar {
             ),
         };
         let button = |id: ElementId, label: SharedString, danger: bool| {
-            Button::new(id.clone())
-                .debug_selector(|| format!("{}-{id}", self.id))
+            Button::new(id)
                 .accessibility_label(label.clone())
                 .w(px(46.))
                 .h_full()
@@ -162,7 +161,8 @@ impl RenderOnce for TitleBar {
                         } else {
                             muted
                         };
-                        button(item.id, item.tooltip, item.danger_hover)
+                        button(item.id.clone(), item.tooltip, item.danger_hover)
+                            .debug_selector(|| format!("{}-{}", self.id, item.id))
                             .on_hover(move |over, _, cx| {
                                 hovered.update(cx, |value, cx| {
                                     *value = *over;
@@ -177,7 +177,8 @@ impl RenderOnce for TitleBar {
         }
         if let Some(close) = self.on_close {
             let system = |id: &'static str, label: &'static str, glyph: &'static str| {
-                button(id.into(), label.into(), id == "close")
+                button((self.id.clone(), id).into(), label.into(), id == "close")
+                    .debug_selector(|| format!("{}-{id}", self.id))
                     .font_family("Segoe MDL2 Assets")
                     .text_size(px(10.))
                     .child(glyph)

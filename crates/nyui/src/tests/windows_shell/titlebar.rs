@@ -46,7 +46,13 @@ fn caption_slots_and_controls_keep_separate_hit_areas(cx: &mut TestAppContext) {
         assert_eq!(edge, px(width));
     }
     w.update(|window, cx| {
-        for (id, label) in [("pin", "置顶"), ("min", "最小化"), ("max", "最大化"), ("close", "关闭")] {
+        let bar = ElementId::from("window");
+        for (id, label) in [
+            (ElementId::from("pin"), "置顶"),
+            ((bar.clone(), "min").into(), "最小化"),
+            ((bar.clone(), "max").into(), "最大化"),
+            ((bar, "close").into(), "关闭"),
+        ] {
             let control = window.find(id);
             assert_eq!(control.role(), Some(Role::Button));
             assert_eq!(control.label(), Some(label));
@@ -76,4 +82,42 @@ fn close_can_be_vetoed_before_removing_the_window(cx: &mut TestAppContext) {
     assert_eq!(w.windows().len(), 1);
     w.simulate_click(close.center(), Default::default());
     assert!(w.windows().is_empty());
+}
+
+#[gpui::test]
+fn titlebars_in_one_window_keep_control_ids_and_focus_separate(cx: &mut TestAppContext) {
+    struct Captions;
+    impl Render for Captions {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().flex().flex_col().children((0..2usize).map(|i| {
+                TitleBar::new(("caption", i))
+                    .extra_control(TitleBarButton {
+                        id:           "pin".into(),
+                        icon:         IconName::Check.into(),
+                        tooltip:      "置顶".into(),
+                        danger_hover: false,
+                        on_click:     Box::new(|_, _, _| {}),
+                    })
+                    .standard_controls(|_, _| false)
+            }))
+        }
+    }
+    fixture::init(cx);
+    let (_, w) = cx.add_window_view(|_, _| Captions);
+    w.update(|window, cx| {
+        window.render_frame(cx);
+        let first = ElementId::from(("caption", 0usize));
+        let second = ElementId::from(("caption", 1usize));
+        for name in ["min", "max", "close"] {
+            let top = window.find((first.clone(), name));
+            let bottom = window.find((second.clone(), name));
+            assert_eq!(top.bounds().bottom(), bottom.bounds().top());
+        }
+        window.within(first.clone()).click("pin", cx);
+        assert_eq!(window.within(first.clone()).find("pin").focused(), Some(true));
+        assert_eq!(window.within(second.clone()).find("pin").focused(), Some(false));
+        window.click((second.clone(), "close"), cx);
+        assert_eq!(window.find((first, "close")).focused(), Some(false));
+        assert_eq!(window.find((second, "close")).focused(), Some(true));
+    });
 }
