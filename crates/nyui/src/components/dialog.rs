@@ -33,7 +33,7 @@ pub struct Dialog {
     content:     Vec<AnyElement>,
     actions:     Vec<AnyElement>,
     on_dismiss:  Option<OnDismiss>,
-    host_focus:  Option<FocusHandle>,
+    host:        Option<DialogHost>,
 }
 
 impl Dialog {
@@ -48,7 +48,7 @@ impl Dialog {
             content:     Vec::new(),
             actions:     Vec::new(),
             on_dismiss:  None,
-            host_focus:  None,
+            host:        None,
         }
     }
 
@@ -87,8 +87,25 @@ impl Dialog {
         self
     }
 
-    pub(crate) fn hosted(mut self, focus: FocusHandle, close: impl Fn(&mut Window, &mut App) -> bool+'static) -> Self {
-        self.host_focus = Some(focus);
+    /// 仅绘制面板，宽度跟随父容器。遮罩、焦点和过渡由宿主管理。
+    pub fn into_panel(self) -> impl IntoElement {
+        DialogPanel(self)
+    }
+
+    pub(crate) fn hosted(
+        mut self,
+        focus: FocusHandle,
+        layer: usize,
+        topmost: bool,
+        progress: f32,
+        close: impl Fn(&mut Window, &mut App) -> bool+'static,
+    ) -> Self {
+        self.host = Some(DialogHost {
+            focus,
+            layer,
+            topmost,
+            progress,
+        });
         let dismiss = self.on_dismiss.take();
         self.on_dismiss(move |window, cx| {
             if close(window, cx)
@@ -100,13 +117,24 @@ impl Dialog {
     }
 }
 
-impl RenderOnce for Dialog {
+struct DialogHost {
+    focus:    FocusHandle,
+    layer:    usize,
+    topmost:  bool,
+    progress: f32,
+}
+
+#[derive(IntoElement)]
+struct DialogPanel(Dialog);
+
+impl RenderOnce for DialogPanel {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let panel = self.0;
         let theme = ThemeManager::current(cx);
         let m = &theme.metrics;
         let c = &theme.colors;
         let ty = &theme.typography;
-        let (bg, header, footer, border, rule, text, muted) = match self.surface {
+        let (bg, header, footer, border, rule, text, muted) = match panel.surface {
             Surface::Panel => (
                 c.surface,
                 c.surface,
@@ -126,9 +154,106 @@ impl RenderOnce for Dialog {
                 c.on_inverse_muted,
             ),
         };
-        let hosted = self.host_focus.is_some();
-        let focus = self.host_focus.unwrap_or_else(|| {
-            window
+        let viewport = window.viewport_size();
+        let outer_gap = m.spacing.md * 5.;
+        div()
+            .debug_selector(|| panel.id.to_string())
+            .id((panel.id.clone(), "panel"))
+            .occlude()
+            .on_click(|_, _, cx| cx.stop_propagation())
+            .w_full()
+            .max_h((viewport.height - outer_gap).max(px(0.)))
+            .rounded(m.radius.xl)
+            .shadow(theme.elevation.overlay_shadow.to_vec())
+            .overflow_hidden()
+            .bg(bg)
+            .text_color(text)
+            .text_size(ty.body.size)
+            .line_height(ty.body.line_height)
+            .font_weight(ty.body.weight)
+            .border(m.border)
+            .border_color(border)
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .debug_selector(|| format!("{}-content", panel.id))
+                    .id((panel.id.clone(), "content"))
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(
+                        div()
+                            .debug_selector(|| format!("{}-header", panel.id))
+                            .px(m.dialog_padding)
+                            .py(m.spacing.xl)
+                            .bg(header)
+                            .border_b(m.border)
+                            .border_color(rule)
+                            .flex()
+                            .flex_col()
+                            .gap(m.spacing.xs)
+                            .child(
+                                div()
+                                    .text_size(ty.subtitle.size)
+                                    .line_height(ty.subtitle.line_height)
+                                    .font_weight(ty.subtitle.weight)
+                                    .child(panel.title),
+                            )
+                            .when_some(panel.subtitle, |el, subtitle| {
+                                el.child(
+                                    div()
+                                        .debug_selector(|| format!("{}-subtitle", panel.id))
+                                        .text_color(muted)
+                                        .child(subtitle),
+                                )
+                            }),
+                    )
+                    .when(
+                        panel.description.is_some() || !panel.content.is_empty() || panel.notice.is_some(),
+                        |body| {
+                            body.child(
+                                div()
+                                    .px(m.dialog_padding)
+                                    .py(m.spacing.xl)
+                                    .flex()
+                                    .flex_col()
+                                    .gap(m.spacing.lg)
+                                    .children(panel.description)
+                                    .children(panel.content)
+                                    .when_some(panel.notice, |el, notice| {
+                                        el.child(div().text_color(muted).text_size(ty.label.size).child(notice))
+                                    }),
+                            )
+                        },
+                    ),
+            )
+            .when(!panel.actions.is_empty(), |el| {
+                el.child(
+                    div()
+                        .debug_selector(|| format!("{}-actions", panel.id))
+                        .flex_shrink_0()
+                        .px(m.dialog_padding)
+                        .py(m.spacing.lg)
+                        .bg(footer)
+                        .border_t(m.border)
+                        .border_color(rule)
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .justify_end()
+                        .gap(m.spacing.md)
+                        .children(panel.actions),
+                )
+            })
+    }
+}
+
+impl RenderOnce for Dialog {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = ThemeManager::current(cx);
+        let hosted = self.host.is_some();
+        let host = self.host.take().unwrap_or_else(|| {
+            let focus = window
                 .use_keyed_state((self.id.clone(), "focus"), cx, |window, cx| {
                     let focus = cx.focus_handle();
                     let previous = window.focused(cx);
@@ -145,110 +270,37 @@ impl RenderOnce for Dialog {
                     focus
                 })
                 .read(cx)
-                .clone()
+                .clone();
+            let progress =
+                presence_pair((self.id.clone(), "open"), true, theme.motion.dialog.clone(), window, cx).progress;
+            DialogHost {
+                focus,
+                layer: 0,
+                topmost: true,
+                progress,
+            }
         });
-        let progress = presence_pair((self.id.clone(), "open"), true, theme.motion.dialog.clone(), window, cx).progress;
-        let viewport = window.viewport_size();
-        let outer_gap = m.spacing.xl * 2.;
-        let panel = div()
-            .debug_selector(|| self.id.to_string())
-            .id((self.id.clone(), "panel"))
-            .occlude()
-            .on_click(|_, _, cx| cx.stop_propagation())
-            .w(px(480.).min((viewport.width - outer_gap).max(px(0.))))
-            .max_h((viewport.height - outer_gap).max(px(0.)))
-            .rounded(m.radius.xl)
-            .shadow(theme.elevation.overlay_shadow.to_vec())
-            .overflow_hidden()
-            .bg(bg)
-            .text_color(text)
-            .text_size(ty.body.size)
-            .line_height(ty.body.line_height)
-            .font_weight(ty.body.weight)
-            .border(m.border)
-            .border_color(border)
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .debug_selector(|| format!("{}-content", self.id))
-                    .id((self.id.clone(), "content"))
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .child(
-                        div()
-                            .px(m.dialog_padding)
-                            .py(m.spacing.xl)
-                            .bg(header)
-                            .border_b(m.border)
-                            .border_color(rule)
-                            .flex()
-                            .flex_col()
-                            .gap(m.spacing.xs)
-                            .child(
-                                div()
-                                    .text_size(ty.subtitle.size)
-                                    .line_height(ty.subtitle.line_height)
-                                    .font_weight(ty.subtitle.weight)
-                                    .child(self.title.clone()),
-                            )
-                            .when_some(self.subtitle, |el, subtitle| {
-                                el.child(div().text_color(muted).child(subtitle))
-                            }),
-                    )
-                    .when(
-                        self.description.is_some() || !self.content.is_empty() || self.notice.is_some(),
-                        |body| {
-                            body.child(
-                                div()
-                                    .px(m.dialog_padding)
-                                    .py(m.spacing.xl)
-                                    .flex()
-                                    .flex_col()
-                                    .gap(m.spacing.lg)
-                                    .children(self.description.clone())
-                                    .children(self.content)
-                                    .when_some(self.notice, |el, notice| {
-                                        el.child(div().text_color(muted).text_size(ty.label.size).child(notice))
-                                    }),
-                            )
-                        },
-                    ),
-            )
-            .when(!self.actions.is_empty(), |panel| {
-                panel.child(
-                    div()
-                        .debug_selector(|| format!("{}-actions", self.id))
-                        .flex_shrink_0()
-                        .px(m.dialog_padding)
-                        .py(m.spacing.lg)
-                        .bg(footer)
-                        .border_t(m.border)
-                        .border_color(rule)
-                        .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .justify_end()
-                        .gap(m.spacing.md)
-                        .children(self.actions),
-                )
-            });
+        let max_width = window.viewport_size().width - theme.metrics.spacing.xl * 2.;
+        let id = self.id.clone();
         let dialog = base::Dialog::new(cx)
-            .focus_handle(focus)
+            .focus_handle(host.focus)
+            .layer(host.layer, host.topmost)
             .when(hosted, |dialog| {
                 dialog.on_ok(|_, _, cx| {
                     cx.propagate();
                     false
                 })
             })
-            .accessibility_label(self.title)
-            .when_some(self.description, |dialog, text| dialog.accessibility_description(text))
-            .when_some(self.on_dismiss, |dialog, dismiss| {
+            .accessibility_label(self.title.clone())
+            .when_some(self.description.clone(), |dialog, text| {
+                dialog.accessibility_description(text)
+            })
+            .when_some(self.on_dismiss.take(), |dialog, dismiss| {
                 dialog.on_close(move |_, window, cx| dismiss(window, cx))
             })
-            .opacity(progress)
-            .backdrop(div().size_full().bg(c.scrim))
-            .popup(panel);
-        div().absolute().id(self.id).child(dialog)
+            .opacity(host.progress)
+            .backdrop(div().size_full().bg(theme.colors.scrim))
+            .popup(div().w(px(480.).min(max_width.max(px(0.)))).child(self.into_panel()));
+        div().absolute().id(id).child(dialog)
     }
 }

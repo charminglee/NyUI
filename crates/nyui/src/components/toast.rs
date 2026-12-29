@@ -33,7 +33,7 @@ use crate::motion::{mix_color, presence_pair};
 use crate::theme::ThemeManager;
 
 pub type ToastKind = StatusTone;
-type OnDismiss = Box<dyn Fn(&mut Window, &mut App)>;
+pub(crate) type OnDismiss = Box<dyn Fn(&mut Window, &mut App)>;
 type OnAction = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 pub(crate) fn toast_motion(cx: &App) -> ToastMotion {
@@ -54,11 +54,15 @@ pub(crate) fn toast_motion(cx: &App) -> ToastMotion {
 }
 
 struct ToastState {
-    message:   SharedString,
-    kind:      ToastKind,
-    duration:  Option<Duration>,
-    manager:   ToastManager<(), ()>,
-    stack:     ToastStackState,
+    message:  SharedString,
+    kind:     ToastKind,
+    duration: Option<Duration>,
+    manager:  ToastManager<(), ()>,
+    stack:    ToastStackState,
+    timer:    ToastTimer,
+}
+
+pub(crate) struct ToastTimer {
     remaining: Option<Duration>,
     wake:      Option<(Instant, Task<()>)>,
 }
@@ -80,15 +84,14 @@ impl ToastState {
             duration: toast.duration,
             manager,
             stack: ToastStackState::default(),
-            remaining: toast.duration,
-            wake: None,
+            timer: ToastTimer::new(toast.duration),
         }
     }
 
     fn dismiss(&mut self, cx: &mut Context<Self>) -> bool {
         let changed = self.manager.dismiss(&(), cx.background_executor().now());
         if changed {
-            self.wake = None;
+            self.timer.wake = None;
             cx.notify();
         }
         changed
@@ -96,9 +99,24 @@ impl ToastState {
 
     fn advance(&mut self, now: Instant, cx: &mut Context<Self>) -> Option<ToastTransitionStatus> {
         // 定时器只负责唤醒，是否到期及退场由 ToastManager 判定。
-        self.manager.advance(now, self.wake.is_none());
+        self.manager.advance(now, self.timer.wake.is_none());
         let (_, _, phase) = self.manager.iter().next()?;
-        if phase == ToastTransitionStatus::Present && !self.stack.is_expanded() {
+        self.timer.sync(
+            now,
+            phase == ToastTransitionStatus::Present && !self.stack.is_expanded(),
+            cx,
+        );
+        Some(phase)
+    }
+}
+
+impl ToastTimer {
+    pub(crate) fn new(remaining: Option<Duration>) -> Self {
+        Self { remaining, wake: None }
+    }
+
+    pub(crate) fn sync<T: 'static>(&mut self, now: Instant, active: bool, cx: &mut Context<T>) {
+        if active {
             if self.wake.is_none()
                 && let Some(delay) = self.remaining
             {
@@ -113,19 +131,18 @@ impl ToastState {
                 .remaining
                 .map(|time| time.saturating_sub(now.saturating_duration_since(start)));
         }
-        Some(phase)
     }
 }
 
 #[derive(IntoElement)]
 pub struct Toast {
-    id:         ElementId,
-    kind:       ToastKind,
-    message:    SharedString,
-    icon:       Option<IconSource>,
-    duration:   Option<Duration>,
-    action:     Option<(Button, OnAction)>,
-    on_dismiss: Option<OnDismiss>,
+    pub(crate) id: ElementId,
+    kind: ToastKind,
+    message: SharedString,
+    icon: Option<IconSource>,
+    pub(crate) duration: Option<Duration>,
+    action: Option<(Button, OnAction)>,
+    pub(crate) on_dismiss: Option<OnDismiss>,
 }
 
 impl Toast {
@@ -160,6 +177,81 @@ impl Toast {
         self.on_dismiss = Some(Box::new(callback));
         self
     }
+
+    pub(crate) fn item(
+        self,
+        key: ElementId,
+        status: ToastTransitionStatus,
+        dismiss: impl Fn(&mut Window, &mut App) -> bool+Clone+'static,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> base::Toast {
+        let theme = ThemeManager::current(cx);
+        let c = &theme.colors;
+        let m = &theme.metrics;
+        let ty = theme.typography.label;
+        let color = self.kind.color(c);
+        let icon = self.icon.unwrap_or_else(|| match self.kind {
+            ToastKind::Info => IconName::Info.into(),
+            ToastKind::Success => IconName::CircleCheck.into(),
+            ToastKind::Warning => IconName::TriangleAlert.into(),
+            ToastKind::Error => IconName::CircleX.into(),
+        });
+        let exiting = status == ToastTransitionStatus::Ending;
+        let progress = presence_pair(
+            (key.clone(), "visible"),
+            !exiting,
+            theme.motion.toast.clone(),
+            window,
+            cx,
+        );
+        if status != ToastTransitionStatus::Present {
+            window.request_animation_frame();
+        }
+        base::Toast::new(key)
+            .debug_selector(|| self.id.to_string())
+            .aria_label(self.message.clone())
+            .transition_status(status)
+            .opacity(progress.progress)
+            .relative()
+            .top(m.spacing.md * (1. - progress.progress))
+            .w_full()
+            .flex()
+            .items_center()
+            .gap(m.spacing.lg)
+            .px(m.spacing.md * 2.)
+            .py(m.padding)
+            .rounded(m.radius.lg)
+            .bg(c.surface)
+            .text_color(c.text)
+            .text_size(ty.size)
+            .line_height(ty.line_height)
+            .font_weight(ty.weight)
+            .border(m.border)
+            .border_color(mix_color(c.border, color, 0.48))
+            .occlude()
+            .when(!exiting, |body| {
+                let dismiss = dismiss.clone();
+                body.cursor_pointer().on_click(move |_, window, cx| {
+                    cx.stop_propagation();
+                    dismiss(window, cx);
+                })
+            })
+            .child(icon.render(m.icon_size, color))
+            .child(div().min_w_0().flex_1().child(self.message))
+            .when_some(self.action, |body, (button, action)| {
+                body.child(
+                    button
+                        .when(exiting, |btn| btn.disabled(true))
+                        .on_click(move |event, window, cx| {
+                            cx.stop_propagation();
+                            if dismiss(window, cx) {
+                                action(event, window, cx);
+                            }
+                        }),
+                )
+            })
+    }
 }
 
 impl RenderOnce for Toast {
@@ -183,77 +275,21 @@ impl RenderOnce for Toast {
             }
             return gpui::Empty.into_any_element();
         };
-        let theme = ThemeManager::current(cx);
-        let c = &theme.colors;
-        let m = &theme.metrics;
-        let ty = theme.typography.label;
-        let color = self.kind.color(c);
-        let icon = self.icon.unwrap_or_else(|| match self.kind {
-            ToastKind::Info => IconName::Info.into(),
-            ToastKind::Success => IconName::CircleCheck.into(),
-            ToastKind::Warning => IconName::TriangleAlert.into(),
-            ToastKind::Error => IconName::CircleX.into(),
-        });
-        let exiting = status == ToastTransitionStatus::Ending;
-        let progress = presence_pair(
-            (self.id.clone(), "visible"),
-            !exiting,
-            theme.motion.toast.clone(),
+        let id = self.id.clone();
+        let stack = state.read(cx).stack.clone();
+        let item = self.item(
+            id.clone(),
+            status,
+            move |_, cx| state.update(cx, ToastState::dismiss),
             window,
             cx,
         );
-        if status != ToastTransitionStatus::Present {
-            window.request_animation_frame();
-        }
-        let stack = state.read(cx).stack.clone();
-        let body = base::Toast::new(self.id.clone())
-            .debug_selector(|| self.id.to_string())
-            .aria_label(self.message.clone())
-            .transition_status(status)
-            .opacity(progress.progress)
-            .relative()
-            .top(m.spacing.md * (1. - progress.progress))
-            .w_full()
-            .flex()
-            .items_center()
-            .gap(m.spacing.lg)
-            .p(m.padding)
-            .rounded(m.radius.lg)
-            .bg(c.surface)
-            .text_color(c.text)
-            .text_size(ty.size)
-            .line_height(ty.line_height)
-            .font_weight(ty.weight)
-            .border(m.border)
-            .border_color(mix_color(c.border, color, 0.48))
-            .occlude()
-            .when(self.on_dismiss.is_some() && !exiting, |body| {
-                let state = state.clone();
-                body.cursor_pointer().on_click(move |_, _, cx| {
-                    cx.stop_propagation();
-                    state.update(cx, ToastState::dismiss);
-                })
-            })
-            .child(icon.render(m.icon_size, color))
-            .child(div().min_w_0().flex_1().child(self.message))
-            .when_some(self.action, |body, (button, action)| {
-                body.child(
-                    button
-                        .when(exiting, |btn| btn.disabled(true))
-                        .on_click(move |event, window, cx| {
-                            cx.stop_propagation();
-                            if state.update(cx, ToastState::dismiss) {
-                                action(event, window, cx);
-                            }
-                        }),
-                )
-            });
-        ToastStack::new((self.id.clone(), "stack"), stack)
+        ToastStack::new((id.clone(), "stack"), stack)
             .motion(motion)
-            .w(m.toast_width)
+            .w(ThemeManager::current(cx).metrics.toast_width)
             .max_w_full()
             .flex_shrink_0()
-            .item((self.id, "item"), body)
+            .item((id, "item"), item)
             .into_any_element()
     }
 }

@@ -19,7 +19,7 @@ use crate::gpui::{
     point,
     px,
 };
-use crate::overlay::NyOverlayPlugin;
+use crate::overlay::{dismiss_toast, has_toast, show_toast};
 use crate::tests::fixture;
 
 #[gpui::test]
@@ -113,20 +113,29 @@ fn hover_pauses_the_timeout_and_dismisses_once(cx: &mut TestAppContext) {
 #[gpui::test]
 fn root_plugins_have_independent_managers(cx: &mut TestAppContext) {
     fixture::init(cx);
-    let [left, right] = [0, 1].map(|_| {
-        let (root, window) = cx.add_window_view(|window, cx| Root::new(cx.new(|_| Empty), window, cx));
-        window.update(|_, cx| root.read(cx).plugin::<NyOverlayPlugin>().unwrap())
+    let mut other = cx.clone();
+    let (_, left) = cx.add_window_view(|window, cx| Root::new(cx.new(|_| Empty), window, cx));
+    let (_, right) = other.add_window_view(|window, cx| Root::new(cx.new(|_| Empty), window, cx));
+    left.update(|window, cx| {
+        show_toast(window, cx, || Toast::new("info", ToastKind::Info, "提示"));
+        show_toast(window, cx, || Toast::new("done", ToastKind::Success, "完成"));
+        assert!(has_toast("info", window, cx));
     });
-    cx.update(|cx| {
-        left.update(cx, |plugin, cx| {
-            plugin.toasts.push(
-                "info".into(),
-                Toast::new("info", ToastKind::Info, "提示"),
-                Default::default(),
-                cx.background_executor().now(),
-            );
-        });
-        assert_eq!(left.read(cx).toasts.len(), 1);
-        assert!(right.read(cx).toasts.is_empty());
+    left.run_until_parked();
+    right.run_until_parked();
+    let first = left.debug_bounds("info").unwrap();
+    let second = left.debug_bounds("done").unwrap();
+    assert!(first.top() < second.top());
+    assert!(right.debug_bounds("info").is_none());
+    right.update(|window, cx| {
+        assert!(!has_toast("info", window, cx));
+        assert!(!dismiss_toast("info", window, cx));
     });
+    left.update(|window, cx| {
+        assert!(dismiss_toast("done", window, cx));
+        assert!(!dismiss_toast("done", window, cx));
+    });
+    left.run_until_parked();
+    assert!(left.debug_bounds("info").is_some());
+    assert!(left.debug_bounds("done").is_none());
 }
