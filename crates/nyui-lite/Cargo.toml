@@ -1,0 +1,21 @@
+[package]
+name = "nyui-lite"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+nyui-tokens = { path = "../nyui-tokens" }
+
+[target.'cfg(windows)'.dependencies]
+nyui-win32 = { path = "../nyui-win32" }
+windows-numerics = "0.3"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Imaging",
+    "Win32_System_Com",
+    "Win32_UI_WindowsAndMessaging",
+] }

@@ -4628,6 +4628,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nyui-lite"
+version = "0.1.0"
+dependencies = [
+ "nyui-tokens",
+ "nyui-win32",
+ "windows 0.62.2",
+ "windows-numerics 0.3.1",
+]
+
+[[package]]
 name = "nyui-tokens"
 version = "0.1.0"
 dependencies = [
