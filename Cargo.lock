@@ -4613,6 +4613,7 @@ name = "nyui"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "nyui-tokens",
  "nyui-win32",
  "raw-window-handle",
  "serde",
@@ -4624,6 +4625,14 @@ name = "nyui-gallery"
 version = "0.1.0"
 dependencies = [
  "nyui",
+]
+
+[[package]]
+name = "nyui-tokens"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

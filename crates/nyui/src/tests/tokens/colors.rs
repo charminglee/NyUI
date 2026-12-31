@@ -16,6 +16,23 @@ fn luminance(c: Hsla) -> f32 {
 }
 
 #[gpui::test]
+fn shared_theme_round_trip_preserves_custom_values() {
+    use nyui_tokens::{Color, ThemeMode, ThemeTokens};
+    let mut t = ThemeTokens::new("custom", ThemeMode::Dark);
+    t.apply_accent(Color::rgb(0x00AA88));
+    t.metrics.set_density(Density::Compact);
+    t.typography.display_family = "Display".into();
+    t.typography.heading.weight = 660.;
+    t.elevation.overlay_shadow[0].inset = true;
+    t.syntax.keyword = Color::rgba(0xFA3344, 0.42);
+    assert_eq!(ThemeBuilder::from_tokens(&t).build().to_tokens(), t);
+    assert_eq!(
+        ThemeBuilder::dark("custom").build().to_tokens(),
+        ThemeTokens::new("custom", ThemeMode::Dark)
+    );
+}
+
+#[gpui::test]
 fn warm_red_defaults_and_derived_foregrounds_meet_aa() {
     let light = ThemeBuilder::light("light").build();
     let dark = ThemeBuilder::dark("dark").build();

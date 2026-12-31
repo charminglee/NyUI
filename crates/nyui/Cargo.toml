@@ -7,11 +7,12 @@ license = "MIT"
 [features]
 default = []
 gpui-fast = ["gpui-kit/gpui-fast"]
-serde = ["dep:serde"]
+serde = ["dep:serde", "nyui-tokens/serde"]
 test-support = ["gpui-kit/test-support"]
 windows-shell = ["dep:nyui-win32", "dep:raw-window-handle", "dep:windows"]
 
 [dependencies]
+nyui-tokens = { path = "../nyui-tokens" }
 gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre", "assets"] }
 raw-window-handle = { version = "0.6", optional = true }
 serde = { version = "1", features = ["derive"], optional = true }

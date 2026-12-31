@@ -7,9 +7,10 @@ pub(crate) fn sync(theme: &ResolvedTheme, update_layout: bool, cx: &mut App) {
     let base = Theme::global_mut(cx);
     let t = &mut base.tokens;
     if update_layout {
-        base.appearance = match theme.mode {
-            ThemeMode::Light => ThemeAppearance::Light,
-            ThemeMode::Dark => ThemeAppearance::Dark,
+        base.appearance = if theme.mode == ThemeMode::Dark {
+            ThemeAppearance::Dark
+        } else {
+            ThemeAppearance::Light
         };
         t.radius = theme.metrics.radius;
         t.spacing = theme.metrics.spacing;

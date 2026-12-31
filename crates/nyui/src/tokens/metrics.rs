@@ -1,7 +1,10 @@
 use gpui_kit::base::motion::Interpolate;
 use gpui_kit::base::{RadiusTokens, SpacingTokens, TextStyleToken};
-use gpui_kit::{BoxShadow, FontWeight, Hsla, Pixels, SharedString, px, rgb};
+pub use nyui_tokens::Density;
+use nyui_tokens::{ElevationScale, MetricScale, Radius, Shadow, Spacing, TypeScale, TypeStyle};
 
+use super::colors::{from_color, to_color};
+use crate::gpui::{BoxShadow, FontWeight, Hsla, Pixels, SharedString, px};
 use crate::motion::mix_color;
 use crate::theme::ThemeMode;
 
@@ -24,47 +27,59 @@ pub struct Typography {
 
 impl Default for Typography {
     fn default() -> Self {
-        let style = |size, height, weight| {
+        Self::from(&TypeScale::default())
+    }
+}
+
+impl From<&TypeScale> for Typography {
+    fn from(t: &TypeScale) -> Self {
+        let style = |s: TypeStyle| {
             let mut token = TextStyleToken::default();
-            token.size = px(size);
-            token.line_height = px(height);
-            token.weight = weight;
+            token.size = px(s.size);
+            token.line_height = px(s.line_height);
+            token.weight = FontWeight(s.weight);
             token
         };
         Self {
-            family:      "Microsoft YaHei UI".into(),
-            mono_family: "Consolas".into(),
-            hint:        style(11., 16., FontWeight::NORMAL),
-            caption:     style(12., 17., FontWeight::NORMAL),
-            label:       style(13., 19., FontWeight::MEDIUM),
-            body:        style(14., 20., FontWeight::NORMAL),
-            subtitle:    style(17., 24., FontWeight::SEMIBOLD),
-            heading:     style(22., 30., FontWeight::BOLD),
-            mono:        style(13., 21.5, FontWeight::NORMAL),
-            regular:     FontWeight::NORMAL,
-            medium:      FontWeight::MEDIUM,
-            semibold:    FontWeight::SEMIBOLD,
-            bold:        FontWeight::BOLD,
+            family:      t.family.clone().into(),
+            mono_family: t.mono_family.clone().into(),
+            hint:        style(t.hint),
+            caption:     style(t.caption),
+            label:       style(t.label),
+            body:        style(t.body),
+            subtitle:    style(t.subtitle),
+            heading:     style(t.heading),
+            mono:        style(t.mono),
+            regular:     FontWeight(t.regular),
+            medium:      FontWeight(t.medium),
+            semibold:    FontWeight(t.semibold),
+            bold:        FontWeight(t.bold),
         }
     }
 }
 
-#[non_exhaustive]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Density {
-    Compact,
-    #[default]
-    Normal,
-    Comfortable,
-}
-
-impl Density {
-    pub fn scale(self) -> f32 {
-        match self {
-            Self::Compact => 0.88,
-            Self::Normal => 1.,
-            Self::Comfortable => 1.12,
+impl From<&Typography> for TypeScale {
+    fn from(t: &Typography) -> Self {
+        let style = |s: TextStyleToken| TypeStyle {
+            size:        s.size.into(),
+            line_height: s.line_height.into(),
+            weight:      s.weight.0,
+        };
+        Self {
+            family:         t.family.to_string(),
+            display_family: t.family.to_string(),
+            mono_family:    t.mono_family.to_string(),
+            hint:           style(t.hint),
+            caption:        style(t.caption),
+            label:          style(t.label),
+            body:           style(t.body),
+            subtitle:       style(t.subtitle),
+            heading:        style(t.heading),
+            mono:           style(t.mono),
+            regular:        t.regular.0,
+            medium:         t.medium.0,
+            semibold:       t.semibold.0,
+            bold:           t.bold.0,
         }
     }
 }
@@ -89,57 +104,87 @@ pub struct Metrics {
 
 impl Default for Metrics {
     fn default() -> Self {
+        MetricScale::default().into()
+    }
+}
+
+impl From<MetricScale> for Metrics {
+    fn from(m: MetricScale) -> Self {
         let mut spacing = SpacingTokens::default();
-        spacing.sm = px(6.);
-        spacing.md = px(8.);
-        spacing.lg = px(12.);
-        spacing.xl = px(16.);
-        spacing.xxl = px(24.);
+        spacing.xxs = px(m.spacing.xxs);
+        spacing.xs = px(m.spacing.xs);
+        spacing.sm = px(m.spacing.sm);
+        spacing.md = px(m.spacing.md);
+        spacing.lg = px(m.spacing.lg);
+        spacing.xl = px(m.spacing.xl);
+        spacing.xxl = px(m.spacing.xxl);
         let mut radius = RadiusTokens::default();
-        radius.sm = px(6.);
-        radius.md = px(8.);
-        radius.lg = px(12.);
-        radius.xl = px(16.);
+        radius.none = px(m.radius.none);
+        radius.sm = px(m.radius.sm);
+        radius.md = px(m.radius.md);
+        radius.lg = px(m.radius.lg);
+        radius.xl = px(m.radius.xl);
+        radius.full = px(m.radius.full);
         Self {
-            density: Density::Normal,
+            density: m.density,
             spacing,
             radius,
-            border: px(1.),
-            padding: px(14.),
-            dialog_padding: px(24.),
-            control_height: px(36.),
-            control_height_sm: px(28.),
-            nav_item_height: px(44.),
-            icon_size: px(16.),
-            switch_width: px(36.),
-            switch_height: px(20.),
-            check_size: px(16.),
-            toast_width: px(360.),
+            border: px(m.border),
+            padding: px(m.padding),
+            dialog_padding: px(m.dialog_padding),
+            control_height: px(m.control_height),
+            control_height_sm: px(m.control_height_sm),
+            nav_item_height: px(m.nav_item_height),
+            icon_size: px(m.icon_size),
+            switch_width: px(m.switch_width),
+            switch_height: px(m.switch_height),
+            check_size: px(m.check_size),
+            toast_width: px(m.toast_width),
+        }
+    }
+}
+
+impl From<Metrics> for MetricScale {
+    fn from(m: Metrics) -> Self {
+        Self {
+            density:           m.density,
+            spacing:           Spacing {
+                xxs: m.spacing.xxs.into(),
+                xs:  m.spacing.xs.into(),
+                sm:  m.spacing.sm.into(),
+                md:  m.spacing.md.into(),
+                lg:  m.spacing.lg.into(),
+                xl:  m.spacing.xl.into(),
+                xxl: m.spacing.xxl.into(),
+            },
+            radius:            Radius {
+                none: m.radius.none.into(),
+                sm:   m.radius.sm.into(),
+                md:   m.radius.md.into(),
+                lg:   m.radius.lg.into(),
+                xl:   m.radius.xl.into(),
+                full: m.radius.full.into(),
+            },
+            border:            m.border.into(),
+            padding:           m.padding.into(),
+            dialog_padding:    m.dialog_padding.into(),
+            control_height:    m.control_height.into(),
+            control_height_sm: m.control_height_sm.into(),
+            nav_item_height:   m.nav_item_height.into(),
+            icon_size:         m.icon_size.into(),
+            switch_width:      m.switch_width.into(),
+            switch_height:     m.switch_height.into(),
+            check_size:        m.check_size.into(),
+            toast_width:       m.toast_width.into(),
         }
     }
 }
 
 impl Metrics {
     pub fn set_density(&mut self, density: Density) {
-        let factor = density.scale() / self.density.scale();
-        self.density = density;
-        let s = &mut self.spacing;
-        for value in [
-            &mut s.xxs,
-            &mut s.xs,
-            &mut s.sm,
-            &mut s.md,
-            &mut s.lg,
-            &mut s.xl,
-            &mut s.xxl,
-            &mut self.padding,
-            &mut self.dialog_padding,
-            &mut self.control_height,
-            &mut self.control_height_sm,
-            &mut self.nav_item_height,
-        ] {
-            *value *= factor;
-        }
+        let mut scale = MetricScale::from(*self);
+        scale.set_density(density);
+        *self = scale.into();
     }
 
     pub fn focus_ring(&self, color: Hsla) -> Vec<BoxShadow> {
@@ -155,19 +200,43 @@ pub struct Elevation {
     pub overlay_shadow: [BoxShadow; 2],
 }
 
+impl From<ElevationScale> for Elevation {
+    fn from(e: ElevationScale) -> Self {
+        Self {
+            disabled_opacity: e.disabled_opacity,
+            inverse_disabled_opacity: e.inverse_disabled_opacity,
+            menu_shadow: from_color(e.menu_shadow),
+            overlay_shadow: e.overlay_shadow.map(|s| BoxShadow {
+                color:         from_color(s.color),
+                offset:        crate::gpui::point(px(s.offset.0), px(s.offset.1)),
+                blur_radius:   px(s.blur_radius),
+                spread_radius: px(s.spread_radius),
+                inset:         s.inset,
+            }),
+        }
+    }
+}
+
+impl From<&Elevation> for ElevationScale {
+    fn from(e: &Elevation) -> Self {
+        Self {
+            disabled_opacity: e.disabled_opacity,
+            inverse_disabled_opacity: e.inverse_disabled_opacity,
+            menu_shadow: to_color(e.menu_shadow),
+            overlay_shadow: e.overlay_shadow.each_ref().map(|s| Shadow {
+                color:         to_color(s.color),
+                offset:        (s.offset.x.into(), s.offset.y.into()),
+                blur_radius:   s.blur_radius.into(),
+                spread_radius: s.spread_radius.into(),
+                inset:         s.inset,
+            }),
+        }
+    }
+}
+
 impl Elevation {
     pub fn new(mode: ThemeMode) -> Self {
-        let dark = mode == ThemeMode::Dark;
-        let color: Hsla = rgb(if dark { 0 } else { 0x181B20 }).into();
-        Self {
-            disabled_opacity: 0.5,
-            inverse_disabled_opacity: 0.45,
-            menu_shadow: color.opacity(if dark { 0.42 } else { 0.14 }),
-            overlay_shadow: [
-                BoxShadow::new(px(0.), px(2.), color.opacity(if dark { 0.24 } else { 0.06 })).blur_radius(px(6.)),
-                BoxShadow::new(px(0.), px(14.), color.opacity(if dark { 0.44 } else { 0.14 })).blur_radius(px(40.)),
-            ],
-        }
+        ElevationScale::new(mode).into()
     }
 
     pub fn blend(&self, target: &Self, t: f32) -> Self {

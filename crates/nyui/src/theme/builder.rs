@@ -5,7 +5,50 @@ use crate::tokens::{Colors, Density, Elevation, Metrics, MotionTokens, SyntaxCol
 
 pub struct ThemeBuilder(ThemeDefinition);
 
+#[derive(Clone)]
+struct DisplayFamily(String);
+
+impl ThemeExtension for DisplayFamily {
+    fn blend(&self, target: &Self, t: f32) -> Self {
+        if t < 0.5 { self } else { target }.clone()
+    }
+}
+
+impl ThemeDefinition {
+    /// 导出两种渲染器共享的令牌，动效和业务扩展由桌面端持有。
+    pub fn to_tokens(&self) -> nyui_tokens::ThemeTokens {
+        let mut typography = nyui_tokens::TypeScale::from(&self.typography);
+        if let Some(display) = self.extension::<DisplayFamily>() {
+            typography.display_family.clone_from(&display.0);
+        }
+        nyui_tokens::ThemeTokens {
+            id: self.id.0.to_string(),
+            mode: self.mode,
+            colors: self.colors.into(),
+            syntax: self.syntax.into(),
+            typography,
+            metrics: self.metrics.into(),
+            elevation: (&self.elevation).into(),
+        }
+    }
+}
+
 impl ThemeBuilder {
+    pub fn from_tokens(tokens: &nyui_tokens::ThemeTokens) -> Self {
+        Self(ThemeDefinition {
+            id:         tokens.id.clone().into(),
+            mode:       tokens.mode,
+            colors:     tokens.colors.into(),
+            syntax:     tokens.syntax.into(),
+            typography: (&tokens.typography).into(),
+            metrics:    tokens.metrics.into(),
+            elevation:  tokens.elevation.into(),
+            motion:     MotionTokens::default(),
+            extensions: Default::default(),
+        })
+        .extension(DisplayFamily(tokens.typography.display_family.clone()))
+    }
+
     pub fn light(id: impl Into<ThemeId>) -> Self {
         Self::new(id.into(), ThemeMode::Light)
     }
