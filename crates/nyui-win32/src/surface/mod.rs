@@ -10,7 +10,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{GWL_EXSTYLE, GetWindowLongW, IsWindowVisible, WS_EX_TOPMOST};
 
-use crate::dpi::{ScreenRect, cursor_position, monitor_at_point, taskbar_hwnd, window_rect};
+use crate::dpi::{MonitorMetrics, ScreenRect, cursor_position, monitor_at_point, taskbar_hwnd, window_rect};
 
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -56,23 +56,24 @@ pub struct SurfaceFrame<'a> {
 }
 
 pub struct WindowSurface {
-    role:        SurfaceRole,
-    window:      Window,
-    dib:         Option<Dib>,
-    pad:         i32,
-    dpi:         u32,
-    origin:      (i32, i32),
-    placement:   Placement,
-    policy:      DismissPolicy,
-    shown:       Option<Instant>,
-    left:        Option<Instant>,
-    alpha:       u8,
-    drag:        Option<(i32, i32)>,
-    handles:     Vec<ScreenRect>,
-    button_down: bool,
-    taskbar:     bool,
-    host_state:  Option<(ScreenRect, bool)>,
-    last_check:  Instant,
+    role:            SurfaceRole,
+    window:          Window,
+    dib:             Option<Dib>,
+    pad:             i32,
+    dpi:             u32,
+    origin:          (i32, i32),
+    placement:       Placement,
+    policy:          DismissPolicy,
+    shown:           Option<Instant>,
+    left:            Option<Instant>,
+    alpha:           u8,
+    cursor_anchor:   (i32, i32),
+    drag_offset_dip: Option<(f32, f32)>,
+    handles:         Vec<ScreenRect>,
+    button_down:     bool,
+    taskbar:         bool,
+    host_state:      Option<(ScreenRect, bool)>,
+    last_check:      Instant,
 }
 
 fn button_down() -> bool {
@@ -102,7 +103,8 @@ impl WindowSurface {
             shown: None,
             left: None,
             alpha: 255,
-            drag: None,
+            cursor_anchor: (0, 0),
+            drag_offset_dip: None,
             handles: Vec::new(),
             button_down: false,
             taskbar,
@@ -156,7 +158,7 @@ impl WindowSurface {
                 "窗口帧尺寸、留白或像素数量无效",
             ));
         }
-        if self.dib.as_ref().is_none_or(|d| d.size != size) || self.dpi != frame.dpi {
+        if self.dib.as_ref().is_none_or(|d| d.size != size) {
             self.dib = Some(Dib::new(size)?);
         }
         if let Some(dib) = &mut self.dib {
@@ -175,6 +177,9 @@ impl WindowSurface {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "请先提供窗口帧"));
         }
         let was_visible = self.is_visible();
+        if matches!(placement, Placement::NearCursor { .. }) {
+            self.cursor_anchor = cursor_position()?;
+        }
         self.placement = placement;
         self.policy = policy;
         self.left = None;
@@ -206,15 +211,23 @@ impl WindowSurface {
 
     pub fn hide(&mut self) {
         self.shown = None;
-        self.drag = None;
+        self.drag_offset_dip = None;
         self.window.hide();
     }
 
+    fn monitor(&self) -> io::Result<MonitorMetrics> {
+        if matches!(self.placement, Placement::NearCursor { .. }) {
+            let (x, y) = self.cursor_anchor;
+            Ok(monitor_at_point(x, y))
+        } else {
+            self.placement.monitor()
+        }
+    }
+
     fn reposition(&mut self) -> io::Result<()> {
-        let m = self.placement.monitor()?;
         self.origin = self
             .placement
-            .resolve(m, self.content_rect().size(), cursor_position().unwrap_or_default());
+            .resolve(self.monitor()?, self.content_rect().size(), self.cursor_anchor);
         self.upload()
     }
 
@@ -253,6 +266,20 @@ impl WindowSurface {
             self.host_state = Some((rect, topmost));
         }
         Ok(())
+    }
+
+    fn drag_origin(
+        &self,
+        (x, y): (i32, i32),
+        offset: (f32, f32),
+        monitor: MonitorMetrics,
+        snap_dip: f32,
+    ) -> (i32, i32) {
+        // 目标屏幕的新帧尚未绘制，手柄偏移和吸附边界都按目标 DPI 计算。
+        let (w, h) = self.content_rect().size();
+        let scale = |px: i32| monitor.px(px as f32 * 96. / self.dpi as f32);
+        let origin = (x - monitor.px(offset.0), y - monitor.px(offset.1));
+        placement::snap(origin, (scale(w), scale(h)), monitor, snap_dip)
     }
 
     fn should_close(&mut self, shown: Instant) -> io::Result<bool> {
@@ -297,21 +324,25 @@ impl WindowSurface {
         let Some(shown) = self.shown else {
             return Ok(events);
         };
+        let mut display_changed = false;
         for input in self.window.inputs() {
             let event = match input {
                 Input::Down(p) => {
                     if matches!(self.role, SurfaceRole::FloatingWidget { .. })
                         && self.handles.iter().any(|r| r.contains(p))
                     {
-                        self.drag = Some(p);
+                        let dip = 96. / self.dpi as f32;
+                        self.drag_offset_dip = Some((p.0 as f32 * dip, p.1 as f32 * dip));
                     }
                     SurfaceEvent::PrimaryDown(p)
                 },
                 Input::Move(p) => {
-                    if let (Some((dx, dy)), SurfaceRole::FloatingWidget { snap_dip, .. }) = (self.drag, self.role) {
+                    if let (Some(offset), SurfaceRole::FloatingWidget { snap_dip, .. }) =
+                        (self.drag_offset_dip, self.role)
+                    {
                         let (x, y) = cursor_position()?;
                         let monitor = monitor_at_point(x, y);
-                        let origin = placement::snap((x - dx, y - dy), self.content_rect().size(), monitor, snap_dip);
+                        let origin = self.drag_origin((x, y), offset, monitor, snap_dip);
                         if self.origin == origin {
                             continue;
                         }
@@ -328,13 +359,17 @@ impl WindowSurface {
                 },
                 Input::Leave => SurfaceEvent::PointerLeft,
                 Input::Up(p) => {
-                    self.drag = None;
+                    self.drag_offset_dip = None;
                     SurfaceEvent::PrimaryUp(p)
                 },
                 Input::Right(p) => SurfaceEvent::SecondaryUp(p),
                 Input::Cancel => {
-                    self.drag = None;
+                    self.drag_offset_dip = None;
                     SurfaceEvent::CaptureLost
+                },
+                Input::DisplayChanged => {
+                    display_changed = true;
+                    continue;
                 },
                 Input::Close => {
                     self.hide();
@@ -347,7 +382,10 @@ impl WindowSurface {
         if self.should_close(shown)? {
             self.hide();
             events.push(SurfaceEvent::Dismissed);
-        } else if self.last_check.elapsed() >= Duration::from_millis(100) || self.drag.is_some() {
+        } else if display_changed
+            || self.last_check.elapsed() >= Duration::from_millis(100)
+            || self.drag_offset_dip.is_some()
+        {
             self.last_check = Instant::now();
             if let SurfaceRole::Docked { host_hwnd, embed_child } = self.role {
                 let previous = self.host_state;
@@ -358,9 +396,16 @@ impl WindowSurface {
                     events.push(SurfaceEvent::HostResized(rect));
                 }
             }
-            let dpi = self.placement.monitor()?.dpi;
+            let dpi = self.monitor()?.dpi;
             if dpi != self.dpi {
                 events.push(SurfaceEvent::DpiChanged(dpi));
+            } else if display_changed
+                && matches!(
+                    self.placement,
+                    Placement::ScreenAnchor { .. } | Placement::AnchorToRect { .. } | Placement::NearCursor { .. }
+                )
+            {
+                self.reposition()?;
             }
         }
         Ok(events)

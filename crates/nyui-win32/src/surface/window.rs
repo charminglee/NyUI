@@ -27,6 +27,7 @@ use windows::Win32::UI::HiDpi::{
     GetWindowDpiAwarenessContext,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetCapture,
     ReleaseCapture,
     SetCapture,
     TME_LEAVE,
@@ -58,6 +59,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     UpdateLayeredWindow,
     WM_CAPTURECHANGED,
     WM_CLOSE,
+    WM_DISPLAYCHANGE,
+    WM_DPICHANGED,
     WM_LBUTTONDOWN,
     WM_LBUTTONUP,
     WM_MOUSEACTIVATE,
@@ -155,12 +158,14 @@ pub(super) enum Input {
     Up((i32, i32)),
     Right((i32, i32)),
     Cancel,
+    DisplayChanged,
     Close,
 }
 
 #[derive(Default)]
 struct Callback {
     destroyed: Cell<bool>,
+    pressing:  Cell<bool>,
     content:   Cell<ScreenRect>,
     events:    RefCell<Vec<Input>>,
 }
@@ -333,6 +338,10 @@ impl Window {
         if self.alive() {
             unsafe {
                 let _ = KillTimer(Some(self.hwnd), 1);
+                self.callback.pressing.set(false);
+                if GetCapture() == self.hwnd {
+                    let _ = ReleaseCapture();
+                }
                 let _ = ShowWindow(self.hwnd, SW_HIDE);
             }
         }
@@ -384,15 +393,20 @@ unsafe extern "system" fn handle(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM, _: 
         },
         WM_MOUSELEAVE => Input::Leave,
         WM_LBUTTONDOWN => {
+            cb.pressing.set(true);
             unsafe { SetCapture(hwnd) };
             Input::Down(local)
         },
         WM_LBUTTONUP => {
             cb.events.borrow_mut().push(Input::Up(local));
-            let _ = unsafe { ReleaseCapture() };
+            cb.pressing.set(false);
+            if unsafe { GetCapture() } == hwnd {
+                let _ = unsafe { ReleaseCapture() };
+            }
             return LRESULT(0);
         },
-        WM_CAPTURECHANGED => Input::Cancel,
+        WM_CAPTURECHANGED if cb.pressing.replace(false) => Input::Cancel,
+        WM_DPICHANGED | WM_DISPLAYCHANGE => Input::DisplayChanged,
         WM_RBUTTONUP => Input::Right(local),
         WM_CLOSE => Input::Close,
         _ => {
