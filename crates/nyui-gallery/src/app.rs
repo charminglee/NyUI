@@ -81,6 +81,8 @@ pub(crate) struct Gallery {
     pub(crate) scale:         Entity<NumberSliderState>,
     pub(crate) mode:          usize,
     pub(crate) progress:      usize,
+    #[cfg(windows)]
+    pub(crate) lite_demo:     Option<gpui::Task<()>>,
     pub(crate) sheet_open:    bool,
     pub(crate) sheet_tab:     usize,
     pub(crate) label_color:   u32,
@@ -145,6 +147,8 @@ impl Gallery {
             }),
             mode: 0,
             progress: 3,
+            #[cfg(windows)]
+            lite_demo: None,
             sheet_open: false,
             sheet_tab: 0,
             label_color: 0x087C68,

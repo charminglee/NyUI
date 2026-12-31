@@ -4625,6 +4625,7 @@ name = "nyui-gallery"
 version = "0.1.0"
 dependencies = [
  "nyui",
+ "nyui-lite",
 ]
 
 [[package]]

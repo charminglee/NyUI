@@ -6,3 +6,6 @@ publish = false
 
 [dependencies]
 nyui = { path = "../nyui", features = ["test-support"] }
+
+[target.'cfg(windows)'.dependencies]
+nyui-lite = { path = "../nyui-lite" }

@@ -20,3 +20,7 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
     "Win32_UI_Shell",
 ] }
+
+[[example]]
+name = "lite_showcase"
+path = "../../examples/lite_showcase.rs"

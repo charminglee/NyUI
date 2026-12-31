@@ -1,4 +1,7 @@
 mod app;
+#[cfg(windows)]
+#[path = "../../../examples/lite_showcase/demo.rs"]
+mod lite;
 mod stories;
 
 use std::time::Duration;

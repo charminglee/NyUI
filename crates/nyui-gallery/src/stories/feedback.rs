@@ -129,18 +129,60 @@ impl Gallery {
                     notice.activity_icon(IconName::LoaderCircle)
                 })
         });
+        let mut actions = row().children(dialogs);
+        #[cfg(windows)]
+        {
+            let label = if self.lite_demo.is_some() {
+                "结束轻量窗口演示"
+            } else {
+                "演示轻量窗口"
+            };
+            actions = actions.child(Button::new("lite-demo").label(label).on_click(cx.listener(
+                |this, _, window, cx| {
+                    if this.lite_demo.take().is_none() {
+                        let mut tick = match crate::lite::start(ThemeManager::current(cx).to_tokens()) {
+                            Ok(tick) => tick,
+                            Err(error) => {
+                                show_toast(window, cx, move || {
+                                    Toast::new("lite-error", StatusTone::Error, error.to_string())
+                                });
+                                return;
+                            },
+                        };
+                        this.lite_demo = Some(cx.spawn(async move |this, cx| {
+                            loop {
+                                cx.background_executor()
+                                    .timer(std::time::Duration::from_millis(16))
+                                    .await;
+                                match tick() {
+                                    Ok(true) => continue,
+                                    Ok(false) => break,
+                                    Err(err) => {
+                                        eprintln!("轻量窗口演示失败 {err}");
+                                        break;
+                                    },
+                                }
+                            }
+                            let _ = this.update(cx, |this, cx| {
+                                this.lite_demo = None;
+                                cx.notify();
+                            });
+                        }));
+                    }
+                    cx.notify();
+                },
+            )));
+        }
         column()
             .child(
                 section("弹窗与通知", &theme)
                     .child(
-                        row()
-                            .children(dialogs)
-                            .child(Button::new("open-workspace").label("工作区抽屉").on_click(cx.listener(
-                                |this, _, _, cx| {
-                                    this.sheet_open = true;
-                                    cx.notify();
-                                },
-                            ))),
+                        actions.child(Button::new("open-workspace").label("工作区抽屉").on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.sheet_open = true;
+                                cx.notify();
+                            },
+                        ))),
                     )
                     .child(row().children(notifications)),
             )
