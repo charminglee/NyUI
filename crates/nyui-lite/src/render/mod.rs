@@ -165,6 +165,7 @@ pub struct Renderer {
     images:    HashMap<ImageId, IWICBitmap>,
     frame:     Frame,
     previous:  Option<Node>,
+    dirty:     bool,
     available: Size,
     state:     Interaction,
     factories: Rc<Factories>,
@@ -177,6 +178,7 @@ impl Renderer {
             images:    HashMap::new(),
             frame:     Frame::default(),
             previous:  None,
+            dirty:     true,
             available: Size::default(),
             state:     Interaction::default(),
             factories: Factories::shared()?,
@@ -204,21 +206,39 @@ impl Renderer {
             target.images.remove(&id);
         }
         self.images.remove(&id);
-        self.previous = None;
+        self.dirty = true;
     }
 
     pub fn frame(&self) -> &Frame {
         &self.frame
     }
 
+    pub(crate) fn redraw(&mut self, available: Size, dpi: u32, state: Interaction) -> io::Result<&Frame> {
+        let root = self
+            .previous
+            .take()
+            .ok_or_else(|| io::Error::other("没有可重绘的内容"))?;
+        let result = self.draw(&root, available, dpi, state);
+        self.previous = Some(root);
+        result?;
+        Ok(&self.frame)
+    }
+
     pub fn render(&mut self, root: &Node, available: Size, dpi: u32, state: Interaction) -> io::Result<&Frame> {
-        if self.previous.as_ref() == Some(root)
+        if !self.dirty
+            && self.previous.as_ref() == Some(root)
             && self.available == available
             && self.frame.dpi == dpi
             && self.state == state
         {
             return Ok(&self.frame);
         }
+        self.draw(root, available, dpi, state)?;
+        self.previous = Some(root.clone());
+        Ok(&self.frame)
+    }
+
+    fn draw(&mut self, root: &Node, available: Size, dpi: u32, state: Interaction) -> io::Result<()> {
         if dpi == 0 || !available.width.is_finite() || !available.height.is_finite() {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "布局约束或 DPI 无效"));
         }
@@ -235,7 +255,7 @@ impl Renderer {
             .filter(|n| *n > 0 && *n <= i32::MAX as u32)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "离屏位图尺寸无效"))?;
         let key = (w, h, dpi);
-        self.previous = None;
+        self.dirty = true;
         for attempt in 0..2 {
             if self.target.as_ref().is_none_or(|t| t.key != key) {
                 self.target = Some(Target::new(f, key)?);
@@ -272,9 +292,9 @@ impl Renderer {
                 }
             }));
         self.frame.revision = self.frame.revision.wrapping_add(1);
-        self.previous = Some(root.clone());
+        self.dirty = false;
         self.available = available;
         self.state = state;
-        Ok(&self.frame)
+        Ok(())
     }
 }
