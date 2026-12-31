@@ -202,6 +202,16 @@ impl<'a> Measured<'a> {
         if visible.width <= 0. || visible.height <= 0. {
             return;
         }
+        for shadow in node.shadows.iter().filter(|s| !s.inset) {
+            let reach = shadow.blur_radius.max(0.) + shadow.spread_radius;
+            let area = visible.offset(shadow.offset).inset(-reach);
+            out.shadow_pad = out
+                .shadow_pad
+                .max(-area.x)
+                .max(-area.y)
+                .max(area.x + area.width - out.size.width)
+                .max(area.y + area.height - out.size.height);
+        }
         let index = out.layers.len();
         out.layers.push(Layer {
             node,
@@ -252,23 +262,13 @@ pub fn layout(
 ) -> io::Result<Layout<'_>> {
     let measured = measure(root, available, &mut text)?;
     let size = measured.size;
-    let pad = root
-        .shadows
-        .iter()
-        .filter(|s| !s.inset)
-        .map(|s| s.offset.0.abs().max(s.offset.1.abs()) + s.blur_radius + s.spread_radius)
-        .fold(0., f32::max)
-        .ceil();
     let mut out = Layout {
         size,
-        shadow_pad: pad,
+        shadow_pad: 0.,
         layers: Vec::new(),
         hits: HitTree::default(),
     };
-    measured.arrange(
-        (0., 0.),
-        Rect::new(-pad, -pad, size.width + 2. * pad, size.height + 2. * pad),
-        &mut out,
-    );
+    measured.arrange((0., 0.), Rect::new(0., 0., size.width, size.height), &mut out);
+    out.shadow_pad = out.shadow_pad.ceil();
     Ok(out)
 }
