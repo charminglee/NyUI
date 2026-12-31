@@ -48,6 +48,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{GUID, HSTRING, PCWSTR, w};
 
+use super::dpi::ScreenRect;
 use super::instance::WAKE_MESSAGE;
 
 const ICON_MESSAGE: u32 = WM_APP + 1;
@@ -101,6 +102,23 @@ struct Callback {
 }
 
 impl Callback {
+    fn reset_hover(&self) {
+        if self.hovering.replace(false) {
+            let _ = unsafe { KillTimer(Some(self.data.get().hWnd), HOVER_TIMER) };
+        }
+    }
+
+    fn icon_rect(&self) -> io::Result<ScreenRect> {
+        let data = self.data.get();
+        let id = NOTIFYICONIDENTIFIER {
+            cbSize:   size_of::<NOTIFYICONIDENTIFIER>() as u32,
+            hWnd:     data.hWnd,
+            uID:      data.uID,
+            guidItem: data.guidItem,
+        };
+        Ok(unsafe { Shell_NotifyIconGetRect(&id)? }.into())
+    }
+
     fn ensure_icon(&self) -> bool {
         let data = self.data.get();
         let registered =
@@ -230,6 +248,26 @@ impl TrayHandle {
         }
     }
 
+    pub fn icon_rect(&self) -> io::Result<ScreenRect> {
+        self.callback.icon_rect()
+    }
+
+    /// 下一次收到图标上的鼠标移动时允许再次发送 PointerEntered。
+    pub fn reset_hover(&self) {
+        self.callback.reset_hover();
+    }
+
+    pub fn set_tooltip(&mut self, tooltip: &str) -> io::Result<()> {
+        let mut data = self.callback.data.get();
+        data.szTip = wide_text(tooltip);
+        self.callback.data.set(data);
+        if self.ensure_icon() {
+            Ok(())
+        } else {
+            Err(io::Error::other("无法更新托盘提示"))
+        }
+    }
+
     pub fn notify(&self, title: &str, message: &str) -> bool {
         let mut data = self.callback.data.get();
         data.uFlags = (data.uFlags & NIF_GUID) | NIF_INFO;
@@ -290,20 +328,11 @@ unsafe extern "system" fn handle_message(
             return LRESULT(0);
         },
         WM_TIMER if wparam.0 == HOVER_TIMER && callback.hovering.get() => {
-            let data = callback.data.get();
-            let id = NOTIFYICONIDENTIFIER {
-                cbSize:   size_of::<NOTIFYICONIDENTIFIER>() as u32,
-                hWnd:     hwnd,
-                uID:      data.uID,
-                guidItem: data.guidItem,
-            };
             let mut p = POINT::default();
             let inside = unsafe { GetCursorPos(&mut p) }.is_ok()
-                && unsafe { Shell_NotifyIconGetRect(&id) }
-                    .is_ok_and(|rect| (rect.left..rect.right).contains(&p.x) && (rect.top..rect.bottom).contains(&p.y));
+                && callback.icon_rect().is_ok_and(|rect| rect.contains((p.x, p.y)));
             if !inside {
-                callback.hovering.set(false);
-                let _ = unsafe { KillTimer(Some(hwnd), HOVER_TIMER) };
+                callback.reset_hover();
             }
             return LRESULT(0);
         },
@@ -315,6 +344,12 @@ unsafe extern "system" fn handle_message(
         },
         _ => return unsafe { DefSubclassProc(hwnd, message, wparam, lparam) },
     };
+    if matches!(
+        event,
+        TrayEvent::PrimaryClick | TrayEvent::ContextMenu | TrayEvent::TaskbarCreated
+    ) {
+        callback.reset_hover();
+    }
     let _ = callback.sender.try_send(event);
     LRESULT(0)
 }

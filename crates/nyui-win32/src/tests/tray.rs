@@ -38,8 +38,12 @@ fn tray_callback_dispatches_only_releases_and_wake_without_blocking() {
     dispatch(ICON_MESSAGE, WM_RBUTTONDOWN);
     dispatch(WM_CLOSE, 0);
     assert!(receiver.is_empty());
+    callback.hovering.set(true);
     dispatch(ICON_MESSAGE, WM_LBUTTONUP);
+    assert!(!callback.hovering.get());
+    callback.hovering.set(true);
     dispatch(ICON_MESSAGE, WM_RBUTTONUP);
+    assert!(!callback.hovering.get());
     dispatch(WAKE_MESSAGE, 0);
     assert_eq!(receiver.try_recv(), Ok(TrayEvent::PrimaryClick));
     assert_eq!(receiver.try_recv(), Ok(TrayEvent::ContextMenu));
