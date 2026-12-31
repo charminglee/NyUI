@@ -153,8 +153,10 @@ impl RenderOnce for Sheet {
                         }),
                 )
             });
-        let surface = div()
-            .id((self.id.clone(), "panel"))
+        let surface = div().id((self.id.clone(), "panel"));
+        #[cfg(feature = "mouse-navigation")]
+        let surface = surface.child(super::mouse_navigation::modal_navigation(focus.read(cx).clone()));
+        let surface = surface
             .debug_selector(|| self.id.to_string())
             .role(Role::Dialog)
             .aria_label(self.title)

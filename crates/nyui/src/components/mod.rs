@@ -28,6 +28,8 @@ pub mod input;
 pub mod key_recorder;
 pub mod layout;
 pub mod menu;
+#[cfg(feature = "mouse-navigation")]
+pub mod mouse_navigation;
 pub mod navigation;
 pub mod progress;
 pub mod scroll_area;
@@ -51,6 +53,8 @@ pub use input::{FormField, InputEvent, InputState, TextArea, TextInput, Textarea
 pub use key_recorder::{KeyRecorder, RecorderEvent};
 pub use layout::{Card, Divider, EmptyState, Section, SettingRow};
 pub use menu::{ContextMenu, popup_menu_separator, popup_menu_surface};
+#[cfg(feature = "mouse-navigation")]
+pub use mouse_navigation::{MouseNavigation, on_mouse_navigation, webview_navigation};
 pub use navigation::{NavList, NavigationItem};
 pub use progress::{ProgressBar, ProgressTone};
 pub use scroll_area::ScrollArea;

@@ -145,7 +145,13 @@ impl InputFrame {
             .font_weight(font.weight)
             .when(self.disabled, |el| {
                 el.opacity(disabled_opacity)
-                    .capture_any_mouse_down(|_, _, cx| cx.stop_propagation())
+                    .capture_any_mouse_down(|event, window, cx| {
+                        if cfg!(feature = "mouse-navigation") && matches!(event.button, MouseButton::Navigate(_)) {
+                            window.prevent_default();
+                        } else {
+                            cx.stop_propagation();
+                        }
+                    })
             })
             .when(!self.disabled, |el| {
                 el.cursor_text().on_mouse_down(MouseButton::Left, move |_, window, cx| {

@@ -5,6 +5,8 @@ mod inline_notice;
 mod key_recorder;
 mod layout;
 mod menu;
+#[cfg(feature = "mouse-navigation")]
+mod mouse_navigation;
 mod progress;
 mod scroll_area;
 mod segmented;

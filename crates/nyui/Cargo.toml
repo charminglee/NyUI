@@ -5,7 +5,8 @@ edition = "2024"
 license = "MIT"
 
 [features]
-default = []
+default = ["mouse-navigation"]
+mouse-navigation = []
 gpui-fast = ["gpui-kit/gpui-fast"]
 serde = ["dep:serde", "nyui-tokens/serde"]
 test-support = ["gpui-kit/test-support"]

@@ -282,6 +282,9 @@ impl RenderOnce for Dialog {
         });
         let max_width = window.viewport_size().width - theme.metrics.spacing.xl * 2.;
         let id = self.id.clone();
+        let popup = div().w(px(480.).min(max_width.max(px(0.))));
+        #[cfg(feature = "mouse-navigation")]
+        let popup = popup.child(super::mouse_navigation::modal_navigation(host.focus.clone()));
         let dialog = base::Dialog::new(cx)
             .focus_handle(host.focus)
             .layer(host.layer, host.topmost)
@@ -300,7 +303,7 @@ impl RenderOnce for Dialog {
             })
             .opacity(host.progress)
             .backdrop(div().size_full().bg(theme.colors.scrim))
-            .popup(div().w(px(480.).min(max_width.max(px(0.)))).child(self.into_panel()));
+            .popup(popup.child(self.into_panel()));
         div().absolute().id(id).child(dialog)
     }
 }
