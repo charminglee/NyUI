@@ -162,17 +162,19 @@ impl Gallery {
         cx.notify();
     }
 
+    fn select_story(&mut self, story: usize, cx: &mut Context<Self>) {
+        self.story = story;
+        self.menu = None;
+        cx.notify();
+    }
+
     fn sidebar(&self, theme: &ResolvedTheme, cx: &Context<Self>) -> Div {
         let c = theme.colors;
         let ty = &theme.typography;
         let items = STORIES.into_iter().enumerate().map(|(index, (title, key, icon))| {
             NavigationItem::new(key, title)
                 .icon(icon)
-                .on_select(cx.listener(move |this, _, _, cx| {
-                    this.story = index;
-                    this.menu = None;
-                    cx.notify();
-                }))
+                .on_select(cx.listener(move |this, _, _, cx| this.select_story(index, cx)))
         });
         div()
             .w(px(210.))
@@ -372,6 +374,11 @@ impl Render for Gallery {
             .font_family(ty.family.clone())
             .text_size(ty.body.size)
             .line_height(ty.body.line_height)
+            .child(MouseNavigation::new(
+                "story-history",
+                self.story,
+                cx.listener(|this, &story, _, cx| this.select_story(story, cx)),
+            ))
             .child(self.sidebar(&theme, cx))
             .child(
                 div()

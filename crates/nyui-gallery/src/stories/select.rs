@@ -1,5 +1,6 @@
 use std::cmp::Reverse;
 
+use nyui::gpui::{MouseButton, MouseDownEvent, NavigationDirection};
 use nyui::prelude::*;
 
 use super::{column, row, section};
@@ -117,10 +118,18 @@ impl Gallery {
                 .flex_col()
                 .px(m.spacing.xs)
                 .gap(m.spacing.xxs)
-                .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                    this.menu = None;
-                    cx.notify();
+                .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                    if !matches!(event.button, MouseButton::Navigate(_)) {
+                        this.menu = None;
+                        cx.notify();
+                    }
                 }))
+                .child(on_mouse_navigation(cx.listener(|this, &direction, _, cx| {
+                    if direction == NavigationDirection::Back {
+                        this.menu = None;
+                        cx.notify();
+                    }
+                })))
                 .children(KINDS.into_iter().enumerate().map(|(index, (label, icon))| {
                     Button::new(("only", index))
                         .icon(icon)

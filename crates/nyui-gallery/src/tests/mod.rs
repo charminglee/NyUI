@@ -1,11 +1,12 @@
+use nyui::gpui::NavigationDirection::{Back, Forward};
 use nyui::gpui::base::Root;
-use nyui::gpui::{TestAppContext, size};
+use nyui::gpui::test::TestWindowExt as _;
+use nyui::gpui::{Focusable as _, MouseButton, TestAppContext, VisualTestContext, point, size};
 use nyui::prelude::*;
 
 use crate::app::{self, Gallery};
 
-#[gpui::test]
-fn gallery_switches_stories_and_updates_global_controls(cx: &mut TestAppContext) {
+fn open_gallery(cx: &mut TestAppContext) -> (Entity<Gallery>, &mut VisualTestContext) {
     cx.update(|cx| {
         let mut config = app::config();
         config.reduce_motion = ReduceMotionPreference::Reduce;
@@ -17,14 +18,89 @@ fn gallery_switches_stories_and_updates_global_controls(cx: &mut TestAppContext)
         view = Some(gallery.clone());
         Root::new(gallery, window, cx)
     });
-    let view = view.unwrap();
     window.simulate_resize(size(px(940.), px(680.)));
     window.run_until_parked();
-    let click = |id: &'static str, window: &mut gpui::VisualTestContext| {
-        let bounds = window.debug_bounds(id).unwrap_or_else(|| panic!("未找到 {id}"));
-        window.simulate_click(bounds.center(), Default::default());
+    (view.unwrap(), window)
+}
+
+fn click(id: &'static str, window: &mut VisualTestContext) {
+    let bounds = window.debug_bounds(id).unwrap_or_else(|| panic!("未找到 {id}"));
+    window.simulate_click(bounds.center(), Default::default());
+    window.run_until_parked();
+}
+
+#[gpui::test]
+fn side_buttons_follow_story_history_and_dismiss_overlays_first(cx: &mut TestAppContext) {
+    let (view, window) = open_gallery(cx);
+    let navigate = |direction, expected, window: &mut VisualTestContext| {
+        let button = MouseButton::Navigate(direction);
+        let position = point(px(360.), px(320.));
+        window.simulate_mouse_down(position, button, Default::default());
         window.run_until_parked();
+        window.update(|_, cx| assert_eq!(view.read(cx).story, expected));
+        window.simulate_mouse_up(position, button, Default::default());
+        window.run_until_parked();
+        window.update(|_, cx| assert_eq!(view.read(cx).story, expected));
     };
+    click("Button", window);
+    click("Feedback", window);
+    click("Settings", window);
+    navigate(Back, 4, window);
+    click("Feedback", window);
+    navigate(Forward, 8, window);
+    navigate(Back, 4, window);
+    for (trigger, layer) in [
+        ("density", "densities-options"),
+        ("标准弹窗", "close-preview"),
+        ("open-workspace", "workspace-sheet"),
+    ] {
+        click(trigger, window);
+        assert!(window.debug_bounds(layer).is_some(), "{trigger} 未打开");
+        navigate(Forward, 4, window);
+        assert!(window.debug_bounds(layer).is_some(), "前进误关了 {trigger}");
+        navigate(Back, 4, window);
+        assert!(window.debug_bounds(layer).is_none(), "返回未关闭 {trigger}");
+    }
+    navigate(Forward, 8, window);
+    navigate(Back, 4, window);
+    click("Form", window);
+    navigate(Forward, 2, window);
+    navigate(Back, 4, window);
+    navigate(Back, 1, window);
+    click("Select & Menu", window);
+    click("context-trigger-1", window);
+    assert!(window.debug_bounds("quick-filter").is_some());
+    navigate(Forward, 3, window);
+    assert!(window.debug_bounds("quick-filter").is_some());
+    navigate(Back, 3, window);
+    assert!(window.debug_bounds("quick-filter").is_none());
+    navigate(Back, 1, window);
+}
+
+#[gpui::test]
+fn navigation_over_a_disabled_field_leaves_the_field_unfocused(cx: &mut TestAppContext) {
+    let (view, window) = open_gallery(cx);
+    click("Form", window);
+    click("editable", window);
+    let position = window.update(|window, cx| {
+        let gallery = view.read(cx);
+        assert!(!gallery.editable);
+        window.find(("text-input", gallery.name.entity_id())).bounds().center()
+    });
+    let button = MouseButton::Navigate(Back);
+    window.simulate_mouse_down(position, button, Default::default());
+    window.simulate_mouse_up(position, button, Default::default());
+    window.run_until_parked();
+    window.update(|window, cx| {
+        let gallery = view.read(cx);
+        assert_eq!(gallery.story, 0);
+        assert!(!gallery.name.focus_handle(cx).is_focused(window));
+    });
+}
+
+#[gpui::test]
+fn gallery_switches_stories_and_updates_global_controls(cx: &mut TestAppContext) {
+    let (view, window) = open_gallery(cx);
     for (index, key) in [
         "Foundation",
         "Button",
