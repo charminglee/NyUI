@@ -26,6 +26,7 @@ div().size_full()
 
 - 每个窗口按稳定 ID 保存渲染过的页面，卸载后历史随之释放。页面值可包含子页和选中项。切页回调应更新当前页并调用 `cx.notify()`。重复选择当前页保留前进记录，返回后进入新页会清空前进记录。可用 `.available(|page, cx| ...)` 过滤失效目标。
 - 侧键在按下时触发一次。下拉框、弹窗和抽屉打开时，返回只请求关闭顶层，前进不切页。聚焦的 `KeyRecorder` 在录制区内优先接收侧键。已有历史栈的应用可在相同位置挂载 `on_mouse_navigation`，回调直接接收 `&gpui::NavigationDirection`。自管浮层也可在其内容之前挂载此监听器拦截侧键。
+- 同一帧内可能切换多次时，可像 ModStudio 一样持有 `NavigationHistory<T>`，在每次切换和回放前用 `record` 记录当前位置。在 `on_mouse_navigation` 回调中调用 `navigate(*direction, |page| ...)`，按需跳过已失效的目标。
 - ModStudio 的原生 WebView2 子窗口自行接收侧键。如果宿主把侧键转发给 GPUI，将 `webview_navigation` 放在网页同尺寸容器的最后，并随网页一起显隐。命中可见网页时只调用对应的网页回调，即使网页已到历史边界也不会切换应用页。
 
 以下示例使用宿主持有的 `Entity<gpui_webview::WebView>`。NyUI 本身不依赖 WebView 运行库。

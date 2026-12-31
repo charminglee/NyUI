@@ -7,6 +7,24 @@ use crate::gpui::{FocusHandle, MouseButton, NavigationDirection, TestAppContext,
 use crate::prelude::*;
 use crate::tests::fixture;
 
+#[test]
+fn explicit_history_keeps_intermediate_pages_and_skips_invalid_targets_in_both_directions() {
+    let mut history = NavigationHistory::default();
+    for page in ["library", "logs", "library", "settings", "workbench"] {
+        history.record(page);
+    }
+    assert_eq!(history.navigate(Back, |_| true), Some("settings"));
+    history.record("settings");
+    assert_eq!(history.navigate(Forward, |_| true), Some("workbench"));
+    assert_eq!(history.navigate(Back, |page| *page != "settings"), Some("library"));
+    assert_eq!(history.navigate(Back, |_| true), Some("logs"));
+    assert_eq!(history.navigate(Back, |_| false), None);
+    assert_eq!(history.navigate(Forward, |page| *page != "library"), Some("workbench"));
+    assert_eq!(history.navigate(Back, |_| true), Some("logs"));
+    history.record("settings");
+    assert_eq!(history.navigate(Forward, |_| true), None);
+}
+
 struct Pages {
     page:     usize,
     removed:  Option<usize>,

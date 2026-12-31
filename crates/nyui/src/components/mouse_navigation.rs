@@ -20,6 +20,43 @@ use crate::gpui::{
 type OnNavigate<T> = Box<dyn Fn(&T, &mut Window, &mut App)>;
 type Available<T> = Box<dyn Fn(&T, &App) -> bool>;
 
+/// 需要在两次渲染之间记录多次切换时，由宿主持有并配合 `on_mouse_navigation` 使用。
+pub struct NavigationHistory<T>(History<T>);
+
+impl<T> Default for NavigationHistory<T> {
+    fn default() -> Self {
+        Self(History::new())
+    }
+}
+
+impl<T: Clone+PartialEq> NavigationHistory<T> {
+    /// 同步当前位置。重复记录当前页会保留前进分支。
+    pub fn record(&mut self, page: T) {
+        if self.0.current() != Some(&page) {
+            self.0.push(page);
+        }
+    }
+
+    /// 从最后记录的位置出发，跳过并移除沿途遇到的失效或重复位置。
+    pub fn navigate(&mut self, direction: NavigationDirection, available: impl Fn(&T) -> bool) -> Option<T> {
+        let current = self.0.current()?.clone();
+        loop {
+            let page = match direction {
+                NavigationDirection::Back => self.0.back(),
+                NavigationDirection::Forward => self.0.forward(),
+            }?;
+            if page != current && available(&page) {
+                return Some(page);
+            }
+            self.0.remove_current();
+            // 返回时原位置已移入前进栈，先恢复它再继续查找。
+            if direction == NavigationDirection::Back {
+                self.0.forward();
+            }
+        }
+    }
+}
+
 /// 作为窗口根布局的第一个子项持续挂载。历史按窗口与 ID 保存，页面值可包含子页或选中项。
 /// 每次渲染记录当前页。回放时，回调应切换到目标页并通知视图刷新。
 #[derive(IntoElement)]
@@ -49,25 +86,13 @@ impl<T: Clone+PartialEq+'static> MouseNavigation<T> {
 
 impl<T: Clone+PartialEq+'static> RenderOnce for MouseNavigation<T> {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let history = window.use_keyed_state(self.id, cx, |_, _| History::<T>::new());
-        if history.read(cx).current() != Some(&self.current) {
-            history.update(cx, |history, _| history.push(self.current));
-        }
+        let history = window.use_keyed_state(self.id, cx, |_, _| NavigationHistory::default());
+        history.update(cx, |history, _| history.record(self.current));
         on_mouse_navigation(move |direction, window, cx| {
             let target = history.update(cx, |history, cx| {
-                let current = history.current()?.clone();
-                if let Some(available) = &self.available {
-                    history.retain(|page| *page == current || available(page, cx));
-                }
-                loop {
-                    let page = match direction {
-                        NavigationDirection::Back => history.back(),
-                        NavigationDirection::Forward => history.forward(),
-                    }?;
-                    if page != current {
-                        return Some(page);
-                    }
-                }
+                history.navigate(*direction, |page| {
+                    self.available.as_ref().is_none_or(|available| available(page, cx))
+                })
             });
             if let Some(target) = target {
                 (self.navigate)(&target, window, cx);
