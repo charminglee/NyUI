@@ -141,7 +141,9 @@ fn stack<'a>(
             measured.push(Some(item));
         }
     }
-    let mut extent = Size::new(0., 0.);
+    let wrap_cross = matches!(if row { node.height } else { node.width }, Length::Hug);
+    let stretches = |n: &Node| matches!(if row { n.height } else { n.width }, Length::Fill(_));
+    let mut breadth: f32 = 0.;
     let mut cursor = 0.;
     for (child, measured) in node.children.iter().zip(measured) {
         let mut item = match measured {
@@ -149,13 +151,28 @@ fn stack<'a>(
             None => measure(child, size((main - fixed).max(0.) * weight(child) / total, cross), text)?,
         };
         item.offset = if row { (cursor, 0.) } else { (0., cursor) };
-        let (length, breadth) = axes(item.size);
-        cursor += length;
-        extent = size(cursor, axes(extent).1.max(breadth));
-        cursor += node.gap;
+        let (length, child_cross) = axes(item.size);
+        if !wrap_cross || !stretches(child) {
+            breadth = breadth.max(child_cross);
+        }
+        cursor += length + node.gap;
         children.push(item);
     }
-    Ok(extent)
+    if wrap_cross {
+        // 自适应行高时，纵向分隔线等拉伸项跟随兄弟节点，不能撑满整个显示器。
+        if breadth == 0. {
+            breadth = children.iter().map(|item| axes(item.size).1).fold(0., f32::max);
+        }
+        for item in children.iter_mut().filter(|item| stretches(item.node)) {
+            let (length, child_cross) = axes(item.size);
+            if child_cross != breadth {
+                let offset = item.offset;
+                *item = measure(item.node, size(length, breadth), text)?;
+                item.offset = offset;
+            }
+        }
+    }
+    Ok(size((cursor - node.gap).max(0.), breadth))
 }
 
 fn wrap<'a>(

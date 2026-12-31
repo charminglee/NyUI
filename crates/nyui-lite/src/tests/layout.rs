@@ -59,3 +59,16 @@ fn column_resolves_text_under_min_max_and_padding() {
     .unwrap();
     assert_eq!(result.size, Size::new(80., 36.));
 }
+
+#[test]
+fn a_vertical_divider_matches_the_tallest_item_in_a_hug_row() {
+    let t = nyui_tokens::ThemeTokens::new("test", nyui_tokens::ThemeMode::Light);
+    let root = Node::row().children([
+        Node::container().size(50., 20.),
+        crate::widgets::divider_v(&t),
+        Node::container().size(50., 28.),
+    ]);
+    let layout = place(&root, 300.);
+    assert_eq!(layout.size, Size::new(101., 28.));
+    assert_eq!(layout.layers[2].bounds, Rect::new(50., 0., 1., 28.));
+}
