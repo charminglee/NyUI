@@ -88,7 +88,7 @@ cargo run -p nyui-lite --no-default-features --release --locked --example lite_s
 
 将应用仓库与 NyUI 并排放置，两个应用工作区都通过 `../NyUI/crates/nyui` 引用本库。在各自的仓库根目录运行 `cargo test --workspace --locked`。
 
-- 外设中心通过隔离通道检查设备指令。真实鼠标读回、板载写入和灯效显示需单独验收。
+- Periph 通过隔离通道检查设备指令。真实鼠标读回、板载写入和灯效显示需单独验收。
 - ModStudio 使用 `CompositeAssets::with_custom` 加载产品资源，用 `ThemeBuilder` 注册 NTE 和 SP。两套产品主题将换肤时长设为 500 毫秒，业务令牌和分类配色由 `ModStudioThemeExt` 承载。主窗口通过 `show_toast` 显示状态与重试按钮，通过 `Dialog::into_panel()` 和 `guard_layers` 将弹窗接入原有的业务浮层顺序。WebView2 的显隐和焦点仍由应用协调。
 
 ## 验证
