@@ -10,6 +10,40 @@ NyUI 面向 Windows 10 和 11。库通过 `nyui::gpui` 统一导出 GPUI，默�
 
 通过 `open_window` 打开的窗口由 GPUI Base 的 `Root` 包装。每个窗口都有独立的 `NyOverlayPlugin`，关闭窗口后，插件持有的弹窗、通知与计时任务随窗口一起释放。
 
+## 鼠标侧键导航
+
+`nyui` 默认启用 `mouse-navigation`，可用 `default-features = false` 关闭。通过 `nyui::prelude::*` 引入组件。在窗口根布局的第一个子项挂载一次 `MouseNavigation`，让侧栏点击和历史回放共用切页逻辑。参见 [Gallery 主窗口](../crates/nyui-gallery/src/app.rs)。
+
+```rust
+div().size_full()
+    .child(MouseNavigation::new(
+        "pages",
+        self.page.clone(),
+        cx.listener(|this, page, window, cx| this.show_page(page.clone(), window, cx)),
+    ))
+    .child(content)
+```
+
+- 每个窗口按稳定 ID 保存渲染过的页面，卸载后历史随之释放。页面值可包含子页和选中项。切页回调应更新当前页并调用 `cx.notify()`。重复选择当前页保留前进记录，返回后进入新页会清空前进记录。可用 `.available(|page, cx| ...)` 过滤失效目标。
+- 侧键在按下时触发一次。下拉框、弹窗和抽屉打开时，返回只请求关闭顶层，前进不切页。聚焦的 `KeyRecorder` 在录制区内优先接收侧键。已有历史栈的应用可在相同位置挂载 `on_mouse_navigation`，回调直接接收 `&gpui::NavigationDirection`。自管浮层也可在其内容之前挂载此监听器拦截侧键。
+- ModStudio 的原生 WebView2 子窗口自行接收侧键。如果宿主把侧键转发给 GPUI，将 `webview_navigation` 放在网页同尺寸容器的最后，并随网页一起显隐。命中可见网页时只调用对应的网页回调，即使网页已到历史边界也不会切换应用页。
+
+以下示例使用宿主持有的 `Entity<gpui_webview::WebView>`。NyUI 本身不依赖 WebView 运行库。
+
+```rust
+div().relative().size_full()
+    .child(webview.clone())
+    .child(webview_navigation(move |direction, _, cx| {
+        let result = webview.update(cx, |web, _| match direction {
+            gpui::NavigationDirection::Back => web.back(),
+            gpui::NavigationDirection::Forward => web.forward(),
+        });
+        if let Err(error) = result {
+            eprintln!("网页导航失败：{error}");
+        }
+    }))
+```
+
 ## 弹窗与通知
 
 - 用 `open_dialog(window, cx, build)` 打开或替换顶层弹窗，用 `push_dialog(window, cx, build)` 保留下层并叠加新弹窗。`close_dialog(window, cx)` 只关闭顶层，退场结束后焦点返回上一层。用 `confirm(id, title, message, window, cx, on_confirm)` 请求确认，取消、替换和程序主动关闭均不会执行确认回调。
