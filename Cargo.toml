@@ -2,5 +2,8 @@
 resolver = "3"
 members = ["crates/nyui", "crates/nyui-gallery", "crates/nyui-win32", "crates/nyui-tokens", "crates/nyui-lite"]
 
+[workspace.package]
+version = "0.2.0"
+
 [profile.dev]
 debug = 0

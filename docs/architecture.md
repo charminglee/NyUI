@@ -65,6 +65,25 @@ let config = UiConfig::with_theme(theme);
 - [tray](../crates/nyui/src/windows_shell/tray.rs) 由消息线程持有 `TrayHandle`，以异步通道接收单击、右键、悬停、唤醒和资源管理器重建事件。图标恢复失败时自动重试。弹出菜单先以 `popup_menu_options` 隐藏创建，在窗口更新回调中取得 `TrayWindow`，回调返回后立即调用 `show_popup_menu`，让 Win32 尺寸变更能同步送达 GPUI。
 - [titlebar](../crates/nyui/src/windows_shell/titlebar.rs) 提供透明标题栏、拖动区、额外操作和系统按钮。标准关闭按钮的回调返回 `false` 可拦截关闭。系统关闭请求需另行注册 `on_window_should_close`，两个入口都要执行应用所需的保存逻辑。
 
+## 0.2.0 轻量窗口
+
+桌面程序继续依赖 `nyui`。常驻进程可以只依赖 [nyui-lite](../crates/nyui-lite)，通过 `nyui_lite::tokens` 和 `nyui_lite::win32` 使用共享主题和原生窗口。单独编译这个包不会引入 GPUI。布局、绘制和命中示例见 [四窗口演示](../examples/lite_showcase/demo.rs)。Gallery 的「反馈与浮层」页面也能启动演示，沿用打开时的桌面主题。
+
+- [nyui-tokens](../crates/nyui-tokens) 集中定义配色、字号、密度、尺寸和阴影。默认只使用标准库，可启用 `serde`。用 `ThemeTokens::new(id, mode)` 建立主题，调用 `apply_accent` 后再精调色板。桌面端通过 `ThemeBuilder::from_tokens(&tokens)` 导入，或用 `ThemeDefinition::to_tokens()` 导出。导出颜色量化为 8 位 RGBA，桌面动效与业务扩展留在桌面端。
+- [布局](../crates/nyui-lite/src/layout.rs) 使用 DIP。用 `Node::row()`、`column()`、`wrap()` 或 `overlay()` 组合子项。`Length::Fill(weight)` 按权重分配剩余空间。`Length::FillLine { min_width }` 在流式布局中占满当前行余量，空间不足时另起一行。给可点击项分配稳定的 `ActionId`，嵌套区域按绘制顺序从上往下命中。图片通过 `load_image` 预解码，释放时调用 `remove_image`。
+- 创建首个窗口前调用 `dpi::enable_per_monitor_v2()`，或在应用清单中指定 DPI 感知。屏幕矩形、移动事件和右键菜单坐标均使用物理像素，窗口位置按内容边界计算。底层 `WindowSurface` 接受自顶向下、预乘透明度的 BGRA 帧。
+- 在同一个消息线程创建、分发消息、调用各预设的 `poll()` 并释放窗口。消息循环见 [独立入口](../examples/lite_showcase.rs)。显示期间由 Win32 定时器唤醒淡出和悬停检测。跟踪任务栏时为消息等待设置有限超时，保证宿主销毁后仍能查找新窗口。
+- `TrayFlyout::show_at` 接收 `tray.icon_rect()?`。数据更新调用 `update`。使用 `on_tray_event` 转发托盘事件时，右键菜单关闭后调用 `set_menu_open(false)`。`ScreenOsd::flash` 重置显示时长并复用已有帧。`FloatingWidget` 只允许从 `drag_handle(true)` 区域拖动，通过 `WidgetEvent::Moved` 保存位置。
+- `DockedBar::attach_taskbar` 默认使用独立窗口贴靠。`attach` 的最后一个参数为真时启用分层子窗口，宿主与当前线程的 DPI 感知需要一致，应用清单需[声明 Windows 8 或更新版本兼容性](https://learn.microsoft.com/en-us/windows/win32/winmsg/using-windows#using-layered-windows)。没有可嵌入的宿主时可选择贴靠模式。
+
+[渲染器](../crates/nyui-lite/src/render/mod.rs) 使用 DirectWrite、WIC 和 [Direct2D 软件目标](https://learn.microsoft.com/en-us/windows/win32/api/d2d1/ne-d2d1-d2d1_render_target_type)。轻量包不直接创建 D3D11 设备。实测 Windows 在创建软件目标时仍可能加载 `d3d11.dll` 和 `dxgi.dll`。进程内存受字体、缩放、阴影留白、位图尺寸和窗口数量影响。下列计时只统计预热后交替更新两份浮窗内容的布局、绘制和像素读回，排除原生窗口提交与系统合成。
+
+```powershell
+cargo run -p nyui-lite --no-default-features --release --locked --example lite_showcase
+cargo run -p nyui-lite --no-default-features --release --locked --example lite_showcase -- --smoke
+cargo run -p nyui-lite --no-default-features --release --locked --example lite_showcase -- --bench
+```
+
 ## 业务接入
 
 将应用仓库与 NyUI 并排放置，两个应用工作区都通过 `../NyUI/crates/nyui` 引用本库。在各自的仓库根目录运行 `cargo test --workspace --locked`。
