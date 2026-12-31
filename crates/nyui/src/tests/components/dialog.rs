@@ -86,6 +86,43 @@ fn two_dialogs_keep_separate_hosts_and_pin_actions_while_scrolling(cx: &mut Test
 }
 
 #[gpui::test]
+fn dialog_text_styles_are_local_and_keep_the_default_line_heights(cx: &mut TestAppContext) {
+    struct Panels;
+
+    impl Render for Panels {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let theme = ThemeManager::current(cx);
+            let ty = &theme.typography;
+            let panel = |id: &'static str| Dialog::new(id, "标题").subtitle("副标题").notice("提示");
+            div().w(px(400.)).child(panel("default").into_panel()).child(
+                panel("custom")
+                    .surface(Surface::Inverse)
+                    .title_style(ty.heading)
+                    .subtitle_style(ty.subtitle)
+                    .notice_style(ty.caption)
+                    .into_panel(),
+            )
+        }
+    }
+
+    fixture::init(cx);
+    let (_, cx) = cx.add_window_view(|_, _| Panels);
+    cx.run_until_parked();
+    let theme = cx.update(|_, cx| ThemeManager::current(cx));
+    let ty = &theme.typography;
+    for (id, expected) in [
+        ("default-title", ty.subtitle),
+        ("default-subtitle", ty.body),
+        ("default-notice", ty.body),
+        ("custom-title", ty.heading),
+        ("custom-subtitle", ty.subtitle),
+        ("custom-notice", ty.caption),
+    ] {
+        assert_eq!(cx.debug_bounds(id).unwrap().size.height, expected.line_height, "{id}");
+    }
+}
+
+#[gpui::test]
 fn dark_and_light_surfaces_use_contrasting_body_text(cx: &mut TestAppContext) {
     struct Probe {
         text:    Rc<Cell<Hsla>>,

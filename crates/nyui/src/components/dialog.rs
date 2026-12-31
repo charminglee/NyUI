@@ -3,6 +3,7 @@ use crate::gpui::prelude::FluentBuilder as _;
 use crate::gpui::{
     AnyElement,
     App,
+    Div,
     ElementId,
     FocusHandle,
     InteractiveElement as _,
@@ -24,31 +25,37 @@ type OnDismiss = Box<dyn Fn(&mut Window, &mut App)>;
 
 #[derive(IntoElement)]
 pub struct Dialog {
-    id:          ElementId,
-    surface:     Surface,
-    title:       SharedString,
-    subtitle:    Option<SharedString>,
-    description: Option<SharedString>,
-    notice:      Option<SharedString>,
-    content:     Vec<AnyElement>,
-    actions:     Vec<AnyElement>,
-    on_dismiss:  Option<OnDismiss>,
-    host:        Option<DialogHost>,
+    id:             ElementId,
+    surface:        Surface,
+    title:          SharedString,
+    title_style:    Option<base::TextStyleToken>,
+    subtitle:       Option<SharedString>,
+    subtitle_style: Option<base::TextStyleToken>,
+    description:    Option<SharedString>,
+    notice:         Option<SharedString>,
+    notice_style:   Option<base::TextStyleToken>,
+    content:        Vec<AnyElement>,
+    actions:        Vec<AnyElement>,
+    on_dismiss:     Option<OnDismiss>,
+    host:           Option<DialogHost>,
 }
 
 impl Dialog {
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
         Self {
-            id:          id.into(),
-            surface:     Surface::Panel,
-            title:       title.into(),
-            subtitle:    None,
-            description: None,
-            notice:      None,
-            content:     Vec::new(),
-            actions:     Vec::new(),
-            on_dismiss:  None,
-            host:        None,
+            id:             id.into(),
+            surface:        Surface::Panel,
+            title:          title.into(),
+            title_style:    None,
+            subtitle:       None,
+            subtitle_style: None,
+            description:    None,
+            notice:         None,
+            notice_style:   None,
+            content:        Vec::new(),
+            actions:        Vec::new(),
+            on_dismiss:     None,
+            host:           None,
         }
     }
 
@@ -57,8 +64,18 @@ impl Dialog {
         self
     }
 
+    pub fn title_style(mut self, style: base::TextStyleToken) -> Self {
+        self.title_style = Some(style);
+        self
+    }
+
     pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
         self.subtitle = Some(subtitle.into());
+        self
+    }
+
+    pub fn subtitle_style(mut self, style: base::TextStyleToken) -> Self {
+        self.subtitle_style = Some(style);
         self
     }
 
@@ -69,6 +86,11 @@ impl Dialog {
 
     pub fn notice(mut self, message: impl Into<SharedString>) -> Self {
         self.notice = Some(message.into());
+        self
+    }
+
+    pub fn notice_style(mut self, style: base::TextStyleToken) -> Self {
+        self.notice_style = Some(style);
         self
     }
 
@@ -134,6 +156,11 @@ impl RenderOnce for DialogPanel {
         let m = &theme.metrics;
         let c = &theme.colors;
         let ty = &theme.typography;
+        let apply_style = |el: Div, style: base::TextStyleToken| {
+            el.text_size(style.size)
+                .line_height(style.line_height)
+                .font_weight(style.weight)
+        };
         let (bg, header, footer, border, rule, text, muted) = match panel.surface {
             Surface::Panel => (
                 c.surface,
@@ -193,16 +220,15 @@ impl RenderOnce for DialogPanel {
                             .flex_col()
                             .gap(m.spacing.xs)
                             .child(
-                                div()
-                                    .text_size(ty.subtitle.size)
-                                    .line_height(ty.subtitle.line_height)
-                                    .font_weight(ty.subtitle.weight)
+                                apply_style(div(), panel.title_style.unwrap_or(ty.subtitle))
+                                    .debug_selector(|| format!("{}-title", panel.id))
                                     .child(panel.title),
                             )
                             .when_some(panel.subtitle, |el, subtitle| {
                                 el.child(
                                     div()
                                         .debug_selector(|| format!("{}-subtitle", panel.id))
+                                        .when_some(panel.subtitle_style, apply_style)
                                         .text_color(muted)
                                         .child(subtitle),
                                 )
@@ -221,7 +247,14 @@ impl RenderOnce for DialogPanel {
                                     .children(panel.description)
                                     .children(panel.content)
                                     .when_some(panel.notice, |el, notice| {
-                                        el.child(div().text_color(muted).text_size(ty.label.size).child(notice))
+                                        el.child(
+                                            div()
+                                                .debug_selector(|| format!("{}-notice", panel.id))
+                                                .text_color(muted)
+                                                .text_size(ty.label.size)
+                                                .when_some(panel.notice_style, apply_style)
+                                                .child(notice),
+                                        )
                                     }),
                             )
                         },
