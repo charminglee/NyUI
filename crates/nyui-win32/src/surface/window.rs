@@ -1,7 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::{io, ptr};
 
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM};
+use windows::Win32::Foundation::{COLORREF, E_INVALIDARG, HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     AC_SRC_ALPHA,
     AC_SRC_OVER,
@@ -220,8 +220,18 @@ impl Window {
                 None,
                 None,
                 None,
-            )?
-        };
+            )
+        }
+        .map_err(|error| {
+            if child && error.code() == E_INVALIDARG {
+                io::Error::new(
+                    io::ErrorKind::Unsupported,
+                    "无法创建分层子窗口，请检查宿主句柄和应用清单中的 Windows 8 或以上兼容性声明",
+                )
+            } else {
+                io::Error::from(error)
+            }
+        })?;
         let window = Self {
             hwnd,
             parent,
@@ -229,6 +239,12 @@ impl Window {
             topmost,
             callback: Box::default(),
         };
+        if child && unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32 & WS_EX_LAYERED.0 == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "分层子窗口需在应用清单中声明 Windows 8 或以上兼容性",
+            ));
+        }
         let data = ptr::from_ref(window.callback.as_ref()) as usize;
         unsafe {
             SetWindowSubclass(hwnd, Some(handle), 1, data).ok()?;
@@ -246,7 +262,10 @@ impl Window {
 
     pub fn upload(&self, dib: &Dib, (x, y): (i32, i32), pad: i32, alpha: u8) -> io::Result<()> {
         let (cx, cy) = dib.size;
-        let mut dest = POINT { x: x - pad, y: y - pad };
+        let mut dest = POINT {
+            x: x.saturating_sub(pad),
+            y: y.saturating_sub(pad),
+        };
         let blend = BLENDFUNCTION {
             BlendOp:             AC_SRC_OVER as u8,
             BlendFlags:          0,
@@ -386,3 +405,7 @@ unsafe extern "system" fn handle(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM, _: 
     cb.events.borrow_mut().push(input);
     LRESULT(0)
 }
+
+#[cfg(test)]
+#[path = "../tests/surface/window.rs"]
+mod tests;

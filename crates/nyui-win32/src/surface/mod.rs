@@ -41,6 +41,7 @@ pub enum SurfaceEvent {
     CaptureLost,
     DragMoved { origin: (i32, i32) },
     DpiChanged(u32),
+    HostResized(ScreenRect),
     Dismissed,
 }
 
@@ -88,7 +89,7 @@ fn opacity(elapsed: u128, duration: u32, fade: u32) -> u8 {
 
 impl WindowSurface {
     pub fn new(role: SurfaceRole) -> io::Result<Self> {
-        let taskbar = matches!(role,SurfaceRole::Docked{host_hwnd,..} if taskbar_hwnd()==Some(host_hwnd));
+        let taskbar = matches!(role, SurfaceRole::Docked { host_hwnd, .. } if taskbar_hwnd() == Some(host_hwnd));
         Ok(Self {
             role,
             window: Window::new(role)?,
@@ -126,7 +127,20 @@ impl WindowSurface {
         ScreenRect::from_origin(self.origin, size)
     }
 
+    pub fn present(&mut self, frame: SurfaceFrame<'_>, placement: Placement, policy: DismissPolicy) -> io::Result<()> {
+        self.store(frame)?;
+        self.show(placement, policy)
+    }
+
     pub fn update(&mut self, frame: SurfaceFrame<'_>) -> io::Result<()> {
+        self.store(frame)?;
+        if self.is_visible() && self.window.alive() {
+            self.reposition()?;
+        }
+        Ok(())
+    }
+
+    fn store(&mut self, frame: SurfaceFrame<'_>) -> io::Result<()> {
         let size = (frame.width_px, frame.height_px);
         let pad = frame.shadow_pad_px;
         if pad < 0
@@ -152,14 +166,14 @@ impl WindowSurface {
         self.dpi = frame.dpi;
         self.handles.clear();
         self.handles.extend_from_slice(frame.drag_handles);
-        if self.is_visible() {
-            self.reposition()?;
-        }
         Ok(())
     }
 
     /// 重复显示复用当前帧，重置倒计时且保持已显示内容可见。
     pub fn show(&mut self, placement: Placement, policy: DismissPolicy) -> io::Result<()> {
+        if self.dib.is_none() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "请先提供窗口帧"));
+        }
         let was_visible = self.is_visible();
         self.placement = placement;
         self.policy = policy;
@@ -170,16 +184,24 @@ impl WindowSurface {
         } else {
             255
         };
-        self.reposition()?;
-        let tick = match policy {
+        if let SurfaceRole::Docked { host_hwnd, embed_child } = self.role {
+            self.host_state = None;
+            self.sync_host(host_hwnd, embed_child)?;
+        } else {
+            self.reposition()?;
+            self.window.show(self.tick_ms())?;
+        }
+        self.shown = Some(Instant::now());
+        Ok(())
+    }
+
+    fn tick_ms(&self) -> u32 {
+        match self.policy {
             DismissPolicy::AutoHide { .. } | DismissPolicy::ClickOutside => 16,
             DismissPolicy::HoverBridge { .. } => 50,
             DismissPolicy::Manual if matches!(self.role, SurfaceRole::Docked { .. }) => 200,
             _ => 0,
-        };
-        self.window.show(tick)?;
-        self.shown = Some(Instant::now());
-        Ok(())
+        }
     }
 
     pub fn hide(&mut self) {
@@ -207,19 +229,19 @@ impl WindowSurface {
     fn sync_host(&mut self, host: isize, embed_child: bool) -> io::Result<()> {
         let current = if self.taskbar { taskbar_hwnd() } else { Some(host) };
         let Some(hwnd) = current.filter(|h| unsafe { IsWindowVisible(HWND(*h as _)) }.as_bool()) else {
-            if self.host_state.take().is_some() {
-                self.window.hide();
-            }
+            self.host_state = None;
+            self.window.hide();
             return Ok(());
         };
         let rect = window_rect(hwnd)?;
         let topmost = unsafe { GetWindowLongW(HWND(hwnd as _), GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST.0 != 0;
         if hwnd != host || !self.window.alive() {
-            self.role = SurfaceRole::Docked {
+            let role = SurfaceRole::Docked {
                 host_hwnd: hwnd,
                 embed_child,
             };
-            self.window = Window::new(self.role)?;
+            self.window = Window::new(role)?;
+            self.role = role;
             self.host_state = None;
         }
         if self.host_state != Some((rect, topmost)) {
@@ -227,7 +249,7 @@ impl WindowSurface {
                 *host_rect = rect;
             }
             self.reposition()?;
-            self.window.show(200)?;
+            self.window.show(self.tick_ms())?;
             self.host_state = Some((rect, topmost));
         }
         Ok(())
@@ -328,7 +350,13 @@ impl WindowSurface {
         } else if self.last_check.elapsed() >= Duration::from_millis(100) || self.drag.is_some() {
             self.last_check = Instant::now();
             if let SurfaceRole::Docked { host_hwnd, embed_child } = self.role {
+                let previous = self.host_state;
                 self.sync_host(host_hwnd, embed_child)?;
+                if let Some((rect, _)) = self.host_state
+                    && previous.is_none_or(|(old, _)| old.size() != rect.size())
+                {
+                    events.push(SurfaceEvent::HostResized(rect));
+                }
             }
             let dpi = self.placement.monitor()?.dpi;
             if dpi != self.dpi {
