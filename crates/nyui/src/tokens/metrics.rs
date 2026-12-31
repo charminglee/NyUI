@@ -4,7 +4,7 @@ pub use nyui_tokens::Density;
 use nyui_tokens::{ElevationScale, MetricScale, Radius, Shadow, Spacing, TypeScale, TypeStyle};
 
 use super::colors::{from_color, to_color};
-use crate::gpui::{BoxShadow, FontWeight, Hsla, Pixels, SharedString, px};
+use crate::gpui::{BoxShadow, FontWeight, Hsla, Pixels, SharedString, px, rgb};
 use crate::motion::mix_color;
 use crate::theme::ThemeMode;
 
@@ -202,41 +202,29 @@ pub struct Elevation {
 
 impl From<ElevationScale> for Elevation {
     fn from(e: ElevationScale) -> Self {
+        Self::from_scale(e, from_color)
+    }
+}
+
+impl Elevation {
+    pub fn new(mode: ThemeMode) -> Self {
+        let scale = ElevationScale::with_colors(mode, |hex, alpha| Hsla::from(rgb(hex)).opacity(alpha));
+        Self::from_scale(scale, std::convert::identity)
+    }
+
+    fn from_scale<C>(e: ElevationScale<C>, color: impl Fn(C) -> Hsla) -> Self {
         Self {
             disabled_opacity: e.disabled_opacity,
             inverse_disabled_opacity: e.inverse_disabled_opacity,
-            menu_shadow: from_color(e.menu_shadow),
+            menu_shadow: color(e.menu_shadow),
             overlay_shadow: e.overlay_shadow.map(|s| BoxShadow {
-                color:         from_color(s.color),
+                color:         color(s.color),
                 offset:        crate::gpui::point(px(s.offset.0), px(s.offset.1)),
                 blur_radius:   px(s.blur_radius),
                 spread_radius: px(s.spread_radius),
                 inset:         s.inset,
             }),
         }
-    }
-}
-
-impl From<&Elevation> for ElevationScale {
-    fn from(e: &Elevation) -> Self {
-        Self {
-            disabled_opacity: e.disabled_opacity,
-            inverse_disabled_opacity: e.inverse_disabled_opacity,
-            menu_shadow: to_color(e.menu_shadow),
-            overlay_shadow: e.overlay_shadow.each_ref().map(|s| Shadow {
-                color:         to_color(s.color),
-                offset:        (s.offset.x.into(), s.offset.y.into()),
-                blur_radius:   s.blur_radius.into(),
-                spread_radius: s.spread_radius.into(),
-                inset:         s.inset,
-            }),
-        }
-    }
-}
-
-impl Elevation {
-    pub fn new(mode: ThemeMode) -> Self {
-        ElevationScale::new(mode).into()
     }
 
     pub fn blend(&self, target: &Self, t: f32) -> Self {
@@ -256,6 +244,23 @@ impl Elevation {
                     spread_radius: a.spread_radius.interpolate(&b.spread_radius, t),
                     inset:         if t < 0.5 { a.inset } else { b.inset },
                 }
+            }),
+        }
+    }
+}
+
+impl From<&Elevation> for ElevationScale {
+    fn from(e: &Elevation) -> Self {
+        Self {
+            disabled_opacity: e.disabled_opacity,
+            inverse_disabled_opacity: e.inverse_disabled_opacity,
+            menu_shadow: to_color(e.menu_shadow),
+            overlay_shadow: e.overlay_shadow.each_ref().map(|s| Shadow {
+                color:         to_color(s.color),
+                offset:        (s.offset.x.into(), s.offset.y.into()),
+                blur_radius:   s.blur_radius.into(),
+                spread_radius: s.spread_radius.into(),
+                inset:         s.inset,
             }),
         }
     }

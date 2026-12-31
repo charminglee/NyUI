@@ -177,8 +177,8 @@ impl MetricScale {
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Shadow {
-    pub color:         Color,
+pub struct Shadow<C=Color> {
+    pub color:         C,
     pub offset:        (f32, f32),
     pub blur_radius:   f32,
     pub spread_radius: f32,
@@ -187,33 +187,41 @@ pub struct Shadow {
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ElevationScale {
+pub struct ElevationScale<C=Color> {
     pub disabled_opacity: f32,
     pub inverse_disabled_opacity: f32,
-    pub menu_shadow: Color,
-    pub overlay_shadow: [Shadow; 2],
+    pub menu_shadow: C,
+    pub overlay_shadow: [Shadow<C>; 2],
 }
 
 impl ElevationScale {
     pub fn new(mode: ThemeMode) -> Self {
+        Self::with_colors(mode, Color::rgba)
+    }
+}
+
+impl<C> ElevationScale<C> {
+    pub fn with_colors(mode: ThemeMode, rgba: impl Fn(u32, f32) -> C) -> Self {
         let dark = mode == ThemeMode::Dark;
-        let color = Color::rgb(if dark { 0 } else { 0x181B20 });
+        let color = |alpha| rgba(if dark { 0 } else { 0x181B20 }, alpha);
         Self {
             disabled_opacity: 0.5,
             inverse_disabled_opacity: 0.45,
-            menu_shadow: color.opacity(if dark { 0.42 } else { 0.14 }),
+            menu_shadow: color(if dark { 0.42 } else { 0.14 }),
             overlay_shadow: [
                 Shadow {
-                    color: color.opacity(if dark { 0.24 } else { 0.06 }),
-                    offset: (0., 2.),
-                    blur_radius: 6.,
-                    ..Default::default()
+                    color:         color(if dark { 0.24 } else { 0.06 }),
+                    offset:        (0., 2.),
+                    blur_radius:   6.,
+                    inset:         false,
+                    spread_radius: 0.,
                 },
                 Shadow {
-                    color: color.opacity(if dark { 0.44 } else { 0.14 }),
-                    offset: (0., 14.),
-                    blur_radius: 40.,
-                    ..Default::default()
+                    color:         color(if dark { 0.44 } else { 0.14 }),
+                    offset:        (0., 14.),
+                    blur_radius:   40.,
+                    inset:         false,
+                    spread_radius: 0.,
                 },
             ],
         }

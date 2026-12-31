@@ -36,6 +36,8 @@ fn shared_theme_round_trip_preserves_custom_values() {
 fn warm_red_defaults_and_derived_foregrounds_meet_aa() {
     let light = ThemeBuilder::light("light").build();
     let dark = ThemeBuilder::dark("dark").build();
+    assert_eq!(light.elevation.menu_shadow.a, 0.14);
+    assert_eq!(dark.elevation.overlay_shadow[0].color.a, 0.24);
     assert_eq!(light.colors.accent, rgb(0xCE3E35).into());
     assert_eq!(dark.colors.accent, rgb(0xE05A50).into());
     for c in [

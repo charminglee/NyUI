@@ -13,6 +13,7 @@ mod manager;
 pub use builder::ThemeBuilder;
 pub use extension::{ExtensionMap, ThemeExtension};
 pub use manager::ThemeManager;
+pub use nyui_tokens::ThemeMode;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ThemeId(pub SharedString);
@@ -22,8 +23,6 @@ impl<T: Into<SharedString>> From<T> for ThemeId {
         Self(id.into())
     }
 }
-
-pub use nyui_tokens::ThemeMode;
 
 #[derive(Clone)]
 pub struct ThemeDefinition {
