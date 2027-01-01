@@ -5,9 +5,43 @@ use crate::ui::{Align, ImageFit, ImageId, Length, Node, Rect, Size, Style, Text}
 
 const SIZE: Size = Size::new(800., 600.);
 
+fn plain_renderer() -> Renderer {
+    let mut renderer = Renderer::new().unwrap();
+    renderer.outline = None;
+    renderer
+}
+
+#[test]
+fn layout_outlines_follow_nested_bounds_at_device_scale_without_adding_hits() {
+    let mut renderer = Renderer::new().unwrap();
+    assert_eq!(
+        renderer.outline.is_some(),
+        std::env::var("NYUI_DEBUG_LAYOUT").as_deref() == Ok("1")
+    );
+    renderer.outline = Some(Color::rgb(0xFF1678));
+    let root = Node::column().padding(4., 4.).child(Node::container().size(16., 8.));
+    for scale in [1, 2] {
+        let frame = renderer
+            .render(&root, SIZE, 96 * scale, Interaction::default())
+            .unwrap();
+        let s = scale as usize;
+        assert_eq!(
+            (frame.width_px, frame.height_px),
+            (24 * scale as i32, 16 * scale as i32)
+        );
+        assert!(frame.hits.0.is_empty());
+        let alpha = |x: usize| frame.bgra[(8 * s * frame.width_px as usize + x) * 4 + 3];
+        assert_eq!(alpha(0), 255);
+        assert_eq!(alpha(1), 0);
+        assert_eq!(alpha(4 * s), 255);
+        assert_eq!(alpha(4 * s + 1), 0);
+        assert_eq!(alpha(20 * s - 1), 255);
+    }
+}
+
 #[test]
 fn transparent_pixels_hover_and_dirty_check() {
-    let mut renderer = Renderer::new().unwrap();
+    let mut renderer = plain_renderer();
     let root = Node::container()
         .size(80., 40.)
         .radius(8.)
@@ -59,7 +93,7 @@ fn variable_text_wraps_and_uses_grayscale_on_transparency() {
         .weight(623.)
         .color(Color::rgb(0xFFFFFF))
         .align(Align::Center, Align::Center);
-    let mut renderer = Renderer::new().unwrap();
+    let mut renderer = plain_renderer();
     let single = text.clone().node().width(Length::Fixed(65.));
     let frame = renderer.render(&single, SIZE, 96, Interaction::default()).unwrap();
     assert_eq!(frame.height_px, 20);
@@ -84,7 +118,7 @@ fn variable_text_wraps_and_uses_grayscale_on_transparency() {
 
 #[test]
 fn image_cache_and_canvas_draw_to_the_same_target() {
-    let mut renderer = Renderer::new().unwrap();
+    let mut renderer = plain_renderer();
     let id = ImageId(1);
     let mut bmp = vec![0u8; 58];
     bmp[0..2].copy_from_slice(b"BM");
@@ -150,7 +184,7 @@ fn nested_card_shadows_extend_past_the_root_without_extending_hits() {
         .shadows([shadow])
         .on_click(ActionId(3));
     let root = Node::row().gap(8.).child(card.clone()).child(card);
-    let mut renderer = Renderer::new().unwrap();
+    let mut renderer = plain_renderer();
     let frame = renderer.render(&root, SIZE, 96, Interaction::default()).unwrap();
     assert_eq!(frame.shadow_pad_px, 5);
     assert_eq!((frame.width_px, frame.height_px), (58, 30));

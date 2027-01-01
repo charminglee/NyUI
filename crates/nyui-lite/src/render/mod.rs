@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 use std::{io, ptr};
 
+use nyui_tokens::{Color, debug_layout_color};
 use nyui_win32::dpi::ScreenRect;
 use nyui_win32::surface::SurfaceFrame;
 use windows::Win32::Foundation::{D2DERR_RECREATE_TARGET, RPC_E_CHANGED_MODE};
@@ -161,6 +162,7 @@ impl Frame {
 }
 
 pub struct Renderer {
+    outline:   Option<Color>,
     target:    Option<Target>,
     images:    HashMap<ImageId, IWICBitmap>,
     frame:     Frame,
@@ -174,6 +176,7 @@ pub struct Renderer {
 impl Renderer {
     pub fn new() -> io::Result<Self> {
         Ok(Self {
+            outline:   debug_layout_color(),
             target:    None,
             images:    HashMap::new(),
             frame:     Frame::default(),
@@ -261,7 +264,7 @@ impl Renderer {
                 self.target = Some(Target::new(f, key)?);
             }
             let target = self.target.as_mut().unwrap();
-            let result = target.draw(f, &self.images, &layout, pad as f32 / scale, state);
+            let result = target.draw(f, &self.images, &layout, pad as f32 / scale, state, self.outline);
             if attempt == 0 && result.as_ref().is_err_and(|e| e.code() == D2DERR_RECREATE_TARGET) {
                 self.target = None;
                 continue;
@@ -298,3 +301,7 @@ impl Renderer {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/render.rs"]
+mod tests;

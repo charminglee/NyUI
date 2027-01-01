@@ -316,6 +316,7 @@ impl Target {
         layout: &Layout<'_>,
         pad: f32,
         state: Interaction,
+        outline: Option<Color>,
     ) -> Result<()> {
         unsafe {
             self.rt.BeginDraw();
@@ -341,6 +342,17 @@ impl Target {
                 self.rt.PopAxisAlignedClip();
                 result
             });
+            if let Some(color) = outline {
+                let width = 96. / self.key.2 as f32;
+                let brush = self.brush(color);
+                for layer in &layout.layers {
+                    let clip = layer.clip.offset((pad, pad));
+                    let bounds = layer.bounds.offset((pad, pad)).inset(width * 0.5);
+                    self.rt.PushAxisAlignedClip(&rect(clip), D2D1_ANTIALIAS_MODE_ALIASED);
+                    self.rt.DrawRectangle(&rect(bounds), brush, width, None);
+                    self.rt.PopAxisAlignedClip();
+                }
+            }
             self.rt.EndDraw(None, None)?;
             result
         }
