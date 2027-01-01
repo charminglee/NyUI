@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use super::{Button, ButtonSize, ButtonVariant, ScrollArea};
+use crate::debug_layout::outline_element;
 use crate::gpui::assets::IconName;
 use crate::gpui::prelude::FluentBuilder as _;
 use crate::gpui::{
@@ -195,7 +196,7 @@ impl RenderOnce for Sheet {
                     .occlude()
                     .bg(c.scrim.opacity(sample.progress)),
             )
-            .surface(surface)
+            .surface(outline_element(surface))
             .on_close(move |event, window, cx| {
                 cx.stop_propagation();
                 if self.open

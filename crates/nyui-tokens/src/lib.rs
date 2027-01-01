@@ -1,8 +1,18 @@
 mod colors;
 mod metrics;
 
+use std::sync::LazyLock;
+
 pub use colors::{Accent, Color, DEFAULT_ACCENT_DARK, DEFAULT_ACCENT_LIGHT, Palette, SyntaxPalette};
 pub use metrics::{Density, ElevationScale, MetricScale, Radius, Shadow, Spacing, TypeScale, TypeStyle};
+
+/// 桌面和轻量渲染器共用的诊断色，首次构建界面时读取一次开关。
+pub fn debug_layout_color() -> Option<Color> {
+    static COLOR: LazyLock<Option<Color>> = LazyLock::new(|| {
+        (std::env::var("NYUI_DEBUG_LAYOUT").as_deref() == Ok("1")).then_some(Color::rgba(0xFF1678, 0.75))
+    });
+    *COLOR
+}
 
 #[non_exhaustive]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

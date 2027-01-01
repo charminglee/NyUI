@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use crate::components::{Button, IconSource, StatusTone};
+use crate::debug_layout::outline_element;
 use crate::gpui::assets::IconName;
 use crate::gpui::base::{
     self,
@@ -314,7 +315,7 @@ impl RenderOnce for Toast {
             .w(ThemeManager::current(cx).metrics.toast_width)
             .max_w_full()
             .flex_shrink_0()
-            .item((id, "item"), item)
+            .item((id, "item"), outline_element(item))
             .into_any_element()
     }
 }

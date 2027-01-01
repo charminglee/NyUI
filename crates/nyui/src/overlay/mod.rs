@@ -7,6 +7,7 @@ pub use toast::{dismiss_toast, has_toast, show_toast};
 use crate::components::{Button, ButtonVariant, Dialog};
 use crate::gpui::base::{POPUP_PRIORITY, Root, RootPlugin};
 use crate::gpui::{
+    AnyElement,
     App,
     ClickEvent,
     Context,
@@ -24,8 +25,8 @@ use crate::gpui::{
     div,
 };
 use crate::motion::presence_pair;
-use crate::strings;
 use crate::theme::ThemeManager;
+use crate::{debug_layout, strings};
 
 type BuildDialog = dyn Fn(&FocusHandle, &mut Window, &mut App) -> Dialog;
 
@@ -64,6 +65,10 @@ impl NyOverlayPlugin {
 }
 
 impl RootPlugin for NyOverlayPlugin {
+    fn decorate(&self, surface: AnyElement, _: &Root, _: &mut Window, _: &mut App) -> impl IntoElement {
+        debug_layout::outline_element(surface)
+    }
+
     fn has_open_layers(&self, _: &App) -> bool {
         !self.dialogs.is_empty() || !self.toasts.is_empty()
     }

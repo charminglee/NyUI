@@ -1,5 +1,4 @@
 pub use assets::CompositeAssets;
-pub use gpui_kit as gpui;
 pub use gpui_kit::open_window;
 pub use i18n::{UiStrings, set_strings, strings};
 pub use init::{UiConfig, init};
@@ -18,6 +17,19 @@ pub use overlay::{
 mod adapter;
 pub mod assets;
 pub mod components;
+mod debug_layout;
+pub mod gpui {
+    pub use gpui_kit as raw;
+    pub use gpui_kit::*;
+
+    pub use crate::debug_layout::{ParentElement, deferred};
+
+    pub mod prelude {
+        pub use gpui_kit::prelude::*;
+
+        pub use super::ParentElement;
+    }
+}
 pub mod i18n;
 mod init;
 pub mod motion;

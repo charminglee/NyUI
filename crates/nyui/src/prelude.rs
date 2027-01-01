@@ -1,8 +1,8 @@
 pub use gpui_kit::assets::IconName;
-pub use gpui_kit::prelude::*;
 pub use gpui_kit::{App, Context, Entity, SharedString, Window, WindowOptions, div, px, rgb};
 
 pub use crate::components::*;
+pub use crate::gpui::prelude::*;
 pub use crate::motion::ReduceMotionPreference;
 pub use crate::overlay::{
     close_dialog,

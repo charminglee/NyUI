@@ -32,7 +32,7 @@ impl Styled for Card {
     }
 }
 
-impl ParentElement for Card {
+impl crate::gpui::raw::ParentElement for Card {
     fn extend(&mut self, elements: impl IntoIterator<Item=AnyElement>) {
         self.children.extend(elements);
     }
@@ -86,9 +86,9 @@ impl Styled for Section {
     }
 }
 
-impl ParentElement for Section {
+impl crate::gpui::raw::ParentElement for Section {
     fn extend(&mut self, elements: impl IntoIterator<Item=AnyElement>) {
-        self.card.extend(elements);
+        crate::gpui::raw::ParentElement::extend(&mut self.card, elements);
     }
 }
 

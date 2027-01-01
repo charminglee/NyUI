@@ -78,7 +78,7 @@ impl Styled for KeyRecorder {
     }
 }
 
-impl ParentElement for KeyRecorder {
+impl crate::gpui::raw::ParentElement for KeyRecorder {
     fn extend(&mut self, elements: impl IntoIterator<Item=AnyElement>) {
         self.children.extend(elements);
     }

@@ -3,6 +3,7 @@ use std::cell::RefCell;
 use super::{NyOverlayPlugin, plugin};
 use crate::components::Toast;
 use crate::components::toast::{OnDismiss, ToastTimer, toast_motion};
+use crate::debug_layout::outline_element;
 use crate::gpui::base::{ToastManager, ToastOptions, ToastStack, ToastStackState, ToastTransitionStatus};
 use crate::gpui::{
     Anchor,
@@ -90,7 +91,7 @@ impl Notifications {
                 window,
                 cx,
             );
-            stack = stack.item(key, body);
+            stack = stack.item(key, outline_element(body));
         }
         // 基座渲染时才刷新键盘焦点，先构建栈再决定是否暂停计时。
         let stack = div()

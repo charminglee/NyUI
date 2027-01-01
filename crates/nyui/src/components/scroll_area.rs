@@ -53,9 +53,9 @@ impl Styled for ScrollArea {
     }
 }
 
-impl ParentElement for ScrollArea {
+impl crate::gpui::raw::ParentElement for ScrollArea {
     fn extend(&mut self, elements: impl IntoIterator<Item=AnyElement>) {
-        self.viewport.extend(elements);
+        crate::gpui::raw::ParentElement::extend(&mut self.viewport, elements);
     }
 }
 
