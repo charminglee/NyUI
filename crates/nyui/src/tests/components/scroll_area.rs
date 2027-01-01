@@ -70,3 +70,73 @@ fn scroll_offsets_survive_redraws_and_stay_local_to_their_viewport(cx: &mut Test
     assert!(horizontal.offset().x < px(0.));
     assert_eq!(horizontal.offset().y, px(0.));
 }
+
+#[gpui::test]
+fn nested_scroll_stays_in_the_overflowing_pane_even_at_its_edges(cx: &mut TestAppContext) {
+    struct Nested {
+        page: ScrollHandle,
+        list: ScrollHandle,
+    }
+
+    impl Render for Nested {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            ScrollArea::new("page").size(px(240.)).track_scroll(&self.page).child(
+                div()
+                    .h(px(480.))
+                    .child(
+                        ScrollArea::new("list")
+                            .size(px(120.))
+                            .track_scroll(&self.list)
+                            .child(div().h(px(400.))),
+                    )
+                    .child(
+                        ScrollArea::new("wide")
+                            .size(px(120.))
+                            .axis(ScrollbarAxis::Both)
+                            .child(div().debug_selector(|| "strip".into()).w(px(400.)).h(px(40.))),
+                    ),
+            )
+        }
+    }
+
+    fixture::init(cx);
+    let page = ScrollHandle::new();
+    let list = ScrollHandle::new();
+    let (_, cx) = cx.add_window_view(|_, _| Nested {
+        page: page.clone(),
+        list: list.clone(),
+    });
+    cx.run_until_parked();
+    let position = cx.debug_bounds("wide").unwrap().center();
+    let left = cx.debug_bounds("strip").unwrap().left();
+    cx.simulate_event(ScrollEvent {
+        position,
+        delta: ScrollDelta::Pixels(point(px(-48.), px(-4.))),
+        ..Default::default()
+    });
+    assert_eq!(cx.debug_bounds("strip").unwrap().left(), left - px(48.));
+    assert_eq!(page.offset().y, px(0.));
+    cx.simulate_event(ScrollEvent {
+        position,
+        delta: ScrollDelta::Pixels(point(px(0.), px(-32.))),
+        ..Default::default()
+    });
+    assert_eq!(page.offset().y, px(-32.));
+    let position = list.bounds().center();
+    let mut scroll = |delta| {
+        cx.simulate_event(ScrollEvent {
+            position,
+            delta,
+            ..Default::default()
+        });
+        assert_eq!(page.offset().y, px(-32.));
+    };
+    scroll(ScrollDelta::Lines(point(0., -1.)));
+    assert!(list.offset().y < px(0.));
+    scroll(ScrollDelta::Pixels(point(px(0.), px(-500.))));
+    scroll(ScrollDelta::Lines(point(0., -1.)));
+    assert_eq!(list.offset().y, -list.max_offset().y);
+    scroll(ScrollDelta::Pixels(point(px(0.), px(500.))));
+    scroll(ScrollDelta::Lines(point(0., 1.)));
+    assert_eq!(list.offset().y, px(0.));
+}

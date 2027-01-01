@@ -14,6 +14,7 @@ use crate::gpui::{
     Styled,
     Window,
     div,
+    px,
 };
 
 #[derive(IntoElement)]
@@ -77,9 +78,21 @@ impl RenderOnce for ScrollArea {
             ScrollbarAxis::Vertical => viewport.overflow_y_scroll(),
             ScrollbarAxis::Both => viewport.overflow_scroll(),
         };
-        self.frame
-            .id(self.id.clone())
-            .child(viewport)
-            .child(Scrollbar::new(&handle).id((self.id, "bar")).axis(self.axis))
+        let bar = Scrollbar::new(&handle).id((self.id.clone(), "bar")).axis(self.axis);
+        let viewport = viewport.on_scroll(move |event, window, cx| {
+            let max = handle.max_offset();
+            let range = match self.axis {
+                ScrollbarAxis::Horizontal => max.x,
+                ScrollbarAxis::Vertical => max.y,
+                ScrollbarAxis::Both => {
+                    let delta = event.delta.pixel_delta(window.line_height());
+                    if delta.x.abs() > delta.y.abs() { max.x } else { max.y }
+                },
+            };
+            if range > px(0.) {
+                cx.stop_propagation();
+            }
+        });
+        self.frame.id(self.id).child(viewport).child(bar)
     }
 }
