@@ -10,6 +10,17 @@ NyUI 面向 Windows 10 和 11。库通过 `nyui::gpui` 统一导出 GPUI，默�
 
 通过 `open_window` 打开的窗口由 GPUI Base 的 `Root` 包装。每个窗口都有独立的 `NyOverlayPlugin`，关闭窗口后，插件持有的弹窗、通知与计时任务随窗口一起释放。
 
+## 布局线框
+
+在启动程序的 PowerShell 窗口中设置 `$env:NYUI_DEBUG_LAYOUT = "1"`。桌面和轻量窗口在进程首次构建界面时读取一次，只有值恰好为 `1` 时才开启。Debug 和 Release 均可用，切换时重新启动程序即可，无需重新编译。
+
+```powershell
+$env:NYUI_DEBUG_LAYOUT = "1"
+try { cargo run --locked -p nyui-gallery } finally { Remove-Item Env:NYUI_DEBUG_LAYOUT }
+```
+
+线框沿元素的矩形布局边界绘制，宽度为一个物理像素，不占用布局空间，也不接收输入。桌面端通过 `nyui::prelude` 或 `nyui::gpui` 提供的 `ParentElement` 和 `deferred` 接入。自定义容器若需要实现 GPUI 原生接口，可实现 `nyui::gpui::raw::ParentElement`，NyUI 会自动为它提供上述构建方法。直接在第三方库内部创建的子元素、WebView 内的网页内容和画布内的绘图指令不会单独描边。轻量窗口按每个可见的 `Node` 绘制。
+
 ## 鼠标侧键导航
 
 `nyui` 默认启用 `mouse-navigation`，可用 `default-features = false` 关闭。通过 `nyui::prelude::*` 引入组件。在窗口根布局的第一个子项挂载一次 `MouseNavigation`，让侧栏点击和历史回放共用切页逻辑。参见 [Gallery 主窗口](../crates/nyui-gallery/src/app.rs)。
